@@ -4,15 +4,16 @@ import { apiGet, ApiError } from '@/lib/api';
 import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
 import { requireActiveUser } from '@/lib/session';
-import type { AlbumDetail, Location, OwnerRow } from '@/lib/types';
+import { storeOptions } from '@/lib/stores';
+import type { AlbumDetail, Location, OwnerRow, Source } from '@/lib/types';
 import CopyForm from '@/ui/CopyForm';
-import { createCopy, createLocationInline, createOwnerInline } from '../../../../copy/actions';
+import { createCopy, createLocationInline, createOwnerInline, createStoreInline } from '../../../../copy/actions';
 
 export const dynamic = 'force-dynamic';
 
 const MESSAGES = {
   'invalid': 'Pick a location and an owner, both from this collection.',
-  'in-use': 'That location or owner no longer exists. Pick again.',
+  'in-use': 'That location, owner or store no longer exists. Pick again.',
   'forbidden': 'You can’t add copies to this collection.',
 };
 
@@ -31,9 +32,10 @@ export default async function NewCopyPage({ params, searchParams }: Props) {
     if (e instanceof ApiError && e.notFound) notFound();
     throw e;
   }
-  const [locations, owners] = await Promise.all([
+  const [locations, owners, stores] = await Promise.all([
     apiGet<Location[]>('/location', { collectionId: album.collectionId }),
     apiGet<OwnerRow[]>('/owner'),
+    apiGet<Source[]>('/source'),
   ]);
   const kind = album.collection.kind === 'digital' ? 'digital' : 'physical';
   return (
@@ -47,10 +49,12 @@ export default async function NewCopyPage({ params, searchParams }: Props) {
         physical={showsPhysicalDetail(album.collection.kind)}
         locations={locationOptions(locations)}
         owners={ownerOptions(owners)}
+        stores={storeOptions(stores)}
         defaultOwnerId={owners.find((o) => o.userId === me.id)?.id}
         action={createCopy}
         createLocation={createLocationInline.bind(null, album.collectionId, kind)}
         createOwner={createOwnerInline}
+        createStore={createStoreInline}
         submitLabel="Add copy"
         error={typeof error === 'string' ? error : undefined}
         messages={MESSAGES}

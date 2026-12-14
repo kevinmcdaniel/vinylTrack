@@ -21,7 +21,7 @@ The screen names the email you signed in with. If it's the wrong one, tap **Use 
 
 ## Which account am I?
 
-Your name is at the top right of every page. Tap it to see the email you're signed in with. Each email is a separate account, so a personal Gmail and a work address are two accounts. The same menu has **New collection**, **Owners**, **Help** and **Theme**.
+Your name is at the top right of every page. Tap it to see the email you're signed in with. Each email is a separate account, so a personal Gmail and a work address are two accounts. The same menu has **New collection**, **Owners**, **Stores**, **Help** and **Theme**.
 
 ## Signing out
 

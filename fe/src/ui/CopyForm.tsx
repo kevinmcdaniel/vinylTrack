@@ -1,6 +1,7 @@
 import type { Copy } from '@/lib/types';
 import FormError from './FormError';
 import PickOrAdd from './PickOrAdd';
+import StorePicker, { type CreateStore } from './StorePicker';
 
 type Action = (formData: FormData) => Promise<void>;
 type Create = (name: string) => Promise<{ item: { id: string; label: string } } | { error: string }>;
@@ -13,10 +14,11 @@ const CONDITIONS = ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P'];
 
 /**
  * New or edit copy (#102). Location and owner are required pickers that can
- * add a new one in place; condition only shows for a physical collection.
+ * add a new one in place; condition and store (#151) only show for a physical
+ * collection.
  * Blank optional fields clear on edit (the action sends null).
  */
-export default function CopyForm({ copy, albumId, hidden, children, physical, locations, owners, defaultOwnerId, action, createLocation, createOwner, submitLabel, error, messages }: {
+export default function CopyForm({ copy, albumId, hidden, children, physical, locations, owners, stores, defaultOwnerId, action, createLocation, createOwner, createStore, submitLabel, error, messages }: {
   copy?: Copy;
   albumId?: string;
   /** More hidden fields, e.g. the want id for found-it (#8). */
@@ -26,10 +28,12 @@ export default function CopyForm({ copy, albumId, hidden, children, physical, lo
   physical: boolean;
   locations: Option[];
   owners: Option[];
+  stores: Option[];
   defaultOwnerId?: string;
   action: Action;
   createLocation: Create;
   createOwner: Create;
+  createStore: CreateStore;
   submitLabel: string;
   error?: string;
   messages: Partial<Record<string, string>>;
@@ -50,6 +54,7 @@ export default function CopyForm({ copy, albumId, hidden, children, physical, lo
           <datalist id="copy-conditions">{CONDITIONS.map((c) => <option key={c} value={c} />)}</datalist>
         </label>
       )}
+      {physical && <StorePicker stores={stores} defaultValue={copy?.sourceId} create={createStore} />}
       <div className="grid grid-cols-2 gap-3">
         <label className={label}>
           Acquired

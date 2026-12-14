@@ -46,6 +46,7 @@ const signedIn = (want: unknown = albumWant, collection: unknown = vinyl) => {
     if (url.pathname.endsWith('/want/w2')) return reply(200, artistWant);
     if (url.pathname.endsWith('/collection/c1')) return reply(200, collection);
     if (url.pathname.endsWith('/location') && url.searchParams.get('collectionId') === 'c1') return reply(200, [shelf]);
+    if (url.pathname.endsWith('/source')) return reply(200, [{ id: 's-1', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' }]);
     if (url.pathname.endsWith('/owner')) return reply(200, [{ id: 'alex', name: 'Alex', userId: null }, { id: 'o-kevin', name: 'Kevin', userId: 'u-1' }]);
     if (url.pathname.endsWith('/album') && url.searchParams.get('artistId') === 'trane') return reply(200, [album('gs', 'Giant Steps', [trane])]);
     return reply(404);
@@ -81,6 +82,7 @@ describe('/want/[id]/found', () => {
     expect(out).toContain('name="condition"');
     expect(out).toContain('name="dateAcquired"');
     expect(out).toContain('name="price"');
+    expect(out).toContain('Vinyl Vault, Austin, TX');
   });
 
   it('an album want asks no album questions', async () => {
@@ -101,9 +103,11 @@ describe('/want/[id]/found', () => {
     expect(out).toContain('name="year"');
   });
 
-  it('leaves condition out of a digital collection', async () => {
+  it('leaves condition and store out of a digital collection', async () => {
     signedIn(albumWant, { ...vinyl, kind: 'digital' });
-    expect(await html()).not.toContain('name="condition"');
+    const out = await html();
+    expect(out).not.toContain('name="condition"');
+    expect(out).not.toContain('name="sourceId"');
   });
 
   it('404s a want the caller cannot see', async () => {

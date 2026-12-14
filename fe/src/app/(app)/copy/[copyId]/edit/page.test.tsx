@@ -18,7 +18,7 @@ const me = { id: 'u-1', email: 'kevin@example.com', name: 'Kevin', avatar: null,
 const location = { id: 'l-1', name: 'Shelf 3', kind: 'physical', collectionId: 'c1', parentLocationId: null, parent: null };
 const copy = {
   id: 'cp-1', albumId: 'a-1', locationId: 'l-1', location, ownerId: 'o-2', owner: { id: 'o-2', name: 'Alex' },
-  sourceId: null, source: null, dateAcquired: '2024-05-01T00:00:00.000Z', price: '24.99', condition: 'VG+', notes: null,
+  sourceId: 's-1', source: { id: 's-1', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' }, dateAcquired: '2024-05-01T00:00:00.000Z', price: '24.99', condition: 'VG+', notes: null,
 };
 const album = {
   id: 'a-1', collectionId: 'c1', title: 'Kind of Blue', format: 'LP', year: 1959, genre: null, notes: null, coverImageUrl: null,
@@ -33,6 +33,7 @@ const signedIn = (routes: Record<string, () => Response> = {}) => {
     if (url.pathname.endsWith('/auth/me')) return reply(200, me);
     if (url.pathname.endsWith('/copy/cp-1')) return reply(200, copy);
     if (url.pathname.endsWith('/album/a-1')) return reply(200, album);
+    if (url.pathname.endsWith('/source')) return reply(200, [{ id: 's-1', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' }]);
     if (url.pathname.endsWith('/owner')) return reply(200, [{ id: 'o-1', name: 'Kevin', userId: 'u-1' }, { id: 'o-2', name: 'Alex', userId: null }]);
     if (url.pathname.endsWith('/location')) return reply(200, [location]);
     return reply(404);
@@ -55,6 +56,7 @@ describe('/copy/[id]/edit', () => {
     expect(out).toContain('value="2024-05-01"');
     expect(out).toContain('value="24.99"');
     expect(out).toContain('value="VG+"');
+    expect(out).toMatch(/<input type="radio" name="sourceId" checked="" value="s-1"\/>Vinyl Vault, Austin, TX/);
   });
 
   it('keeps delete behind its own disclosure', async () => {

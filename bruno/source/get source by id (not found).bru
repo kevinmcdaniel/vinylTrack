@@ -1,0 +1,21 @@
+meta {
+  name: get source by id (not found)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/source/{{missingId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 404
+  res.body.status: eq 404
+  res.body.data: isNull
+}

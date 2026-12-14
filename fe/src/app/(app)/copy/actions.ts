@@ -5,6 +5,8 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { ApiError } from '@/lib/apiError';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
 import { dayOf, field, priceOf } from '@/lib/formFields';
+import { sameStore, storeOption } from '@/lib/stores';
+import type { Source } from '@/lib/types';
 
 const enc = encodeURIComponent;
 const TEXT = ['condition', 'notes'] as const;
@@ -21,7 +23,7 @@ async function attempt(write: () => Promise<unknown>): Promise<ActionErrorCode |
 // The copy half of a new-copy form: location and owner always, blank optional fields left out.
 function copyBody(formData: FormData): Record<string, unknown> {
   const body: Record<string, unknown> = { locationId: field(formData, 'locationId'), ownerId: field(formData, 'ownerId') };
-  for (const name of TEXT) if (field(formData, name)) body[name] = field(formData, name);
+  for (const name of [...TEXT, 'sourceId']) if (field(formData, name)) body[name] = field(formData, name);
   const [day, price] = [dayOf(formData), priceOf(formData)];
   if (day) body.dateAcquired = day;
   if (price !== null) body.price = price;
@@ -40,6 +42,8 @@ export async function updateCopy(formData: FormData) {
   const id = field(formData, 'id');
   const body: Record<string, unknown> = { locationId: field(formData, 'locationId'), ownerId: field(formData, 'ownerId') };
   for (const name of TEXT) body[name] = field(formData, name) || null;
+  // A digital copy's form has no store picker: leave its store alone (#151).
+  if (formData.has('sourceId')) body.sourceId = field(formData, 'sourceId') || null;
   body.dateAcquired = dayOf(formData);
   body.price = priceOf(formData);
   const code = await attempt(() => apiPatch(`/copy/${enc(id)}`, body));
@@ -71,6 +75,21 @@ export async function createOwnerInline(name: string): Promise<PickResult> {
 /** PickOrAdd's "add a location": top level, of the collection's kind. */
 export async function createLocationInline(collectionId: string, kind: string, name: string): Promise<PickResult> {
   return answer(() => apiPost('/location', { collectionId, name: name.trim(), kind }));
+}
+
+/**
+ * StorePicker's "add a store" (#151). A store that's already there (a 409) is
+ * handed back instead of refused: picking it is what was wanted anyway.
+ */
+export async function createStoreInline(input: { name: string; city: string; state: string }): Promise<PickResult> {
+  const store = { name: input.name.trim(), city: input.city.trim() || null, state: input.state.trim() || null };
+  try {
+    return { item: storeOption(await apiPost<Source>('/source', store)) };
+  } catch (error) {
+    const code = actionErrorCode(error);
+    const existing = code === 'in-use' ? (await apiGet<Source[]>('/source')).find((s) => sameStore(s, store)) : undefined;
+    return existing ? { item: storeOption(existing) } : { error: code };
+  }
 }
 
 const ALBUM_TEXT = ['format', 'genre'] as const;

@@ -80,3 +80,19 @@ export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields =
     artistIds: artistIds as string[] | undefined,
   };
 };
+
+// A source's own fields (#151), for create and update. Text is trimmed; a blank
+// city or state clears it, but a name can never be blank.
+export const parseSourceFields = (body: unknown): { name?: string; city?: string | null; state?: string | null } => {
+  assertOnlyFields(body, ['name', 'city', 'state'], (m) => new ValidationError(m));
+  const fields = (body ?? {}) as Record<string, unknown>;
+  const text = (name: string) => {
+    const value = fields[name];
+    if (isUnset(value)) return value;
+    if (typeof value !== 'string') throw new ValidationError(`${name} must be text.`);
+    return value.trim() || null;
+  };
+  const name = text('name');
+  if (name === null) throw new ValidationError('name is required.');
+  return { name, city: text('city'), state: text('state') };
+};

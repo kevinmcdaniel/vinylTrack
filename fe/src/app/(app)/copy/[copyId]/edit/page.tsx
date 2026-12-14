@@ -3,15 +3,16 @@ import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
-import type { AlbumDetail, Copy, Location, OwnerRow } from '@/lib/types';
+import { storeOptions } from '@/lib/stores';
+import type { AlbumDetail, Copy, Location, OwnerRow, Source } from '@/lib/types';
 import CopyForm from '@/ui/CopyForm';
-import { createLocationInline, createOwnerInline, deleteCopy, updateCopy } from '../../actions';
+import { createLocationInline, createOwnerInline, createStoreInline, deleteCopy, updateCopy } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 
 const MESSAGES = {
   'invalid': 'Pick a location and an owner, both from this collection.',
-  'in-use': 'That location or owner no longer exists. Pick again.',
+  'in-use': 'That location, owner or store no longer exists. Pick again.',
   'not-found': 'That copy no longer exists.',
 };
 
@@ -32,9 +33,10 @@ export default async function EditCopyPage({ params, searchParams }: Props) {
     if (e instanceof ApiError && e.notFound) notFound();
     throw e;
   }
-  const [locations, owners] = await Promise.all([
+  const [locations, owners, stores] = await Promise.all([
     apiGet<Location[]>('/location', { collectionId: album.collectionId }),
     apiGet<OwnerRow[]>('/owner'),
+    apiGet<Source[]>('/source'),
   ]);
   const kind = album.collection.kind === 'digital' ? 'digital' : 'physical';
   return (
@@ -49,9 +51,11 @@ export default async function EditCopyPage({ params, searchParams }: Props) {
         physical={showsPhysicalDetail(album.collection.kind)}
         locations={locationOptions(locations)}
         owners={ownerOptions(owners)}
+        stores={storeOptions(stores)}
         action={updateCopy}
         createLocation={createLocationInline.bind(null, album.collectionId, kind)}
         createOwner={createOwnerInline}
+        createStore={createStoreInline}
         submitLabel="Save"
         error={typeof error === 'string' ? error : undefined}
         messages={MESSAGES}

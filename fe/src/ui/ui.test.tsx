@@ -63,12 +63,12 @@ describe('CopyRow', () => {
     render(
       <CopyRow
         collectionKind="physical"
-        copy={copy({ condition: 'VG+', price: '24.99', source: { id: 's', type: 'store', name: 'Vinyl Vault' } })}
+        copy={copy({ condition: 'VG+', price: '24.99', source: { id: 's', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' } })}
       />,
     );
     expect(screen.getByText('Basement → Shelf 3')).toBeInTheDocument();
     expect(screen.getByText('VG+')).toBeInTheDocument();
-    expect(screen.getByText(/Vinyl Vault/)).toBeInTheDocument();
+    expect(screen.getByText(/Vinyl Vault, Austin, TX/)).toBeInTheDocument();
     expect(screen.getByText(/\$24\.99/)).toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe('CopyRow', () => {
         copy={copy({
           location: location({ name: 'iCloud Drive/Music', parent: null }),
           condition: 'VG+',
-          source: { id: 's', type: 'store', name: 'Vinyl Vault' },
+          source: { id: 's', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' },
         })}
       />,
     );

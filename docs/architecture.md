@@ -39,7 +39,7 @@ The models live in `be/src/prisma/collection.prisma`, **not** in `schema.prisma`
 - `location` — where a copy sits: nested (Room → Shelf) for physical storage, or a path for digital. Belongs to a collection.
 - `owner` — who a copy belongs to.
 - `copy` — one physical or digital instance, tying together an album, a location, and an owner.
-- `source` — where a copy came from (person, store, other).
+- `source` — where a copy came from (person, store, other). Only stores can be added so far, each with an optional city and state; one list for the whole family ([#151](https://github.com/kevinmcdaniel/vinylTrack/issues/151)).
 - `want_item` — an album-level or artist-level want.
 
 Two things to know before reading it. **A copy carries its own owner** rather than inheriting one from wherever it sits, which is what lets a lent record keep its attribution when it moves. And **an owner is not a user**: `owner.userId` is nullable, so a grandparent or a kid too young to sign in can own records without an account.

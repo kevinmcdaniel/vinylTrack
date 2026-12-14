@@ -59,7 +59,8 @@ export type Owner = { id: string; name: string };
 /** GET /api/owner: the full row. `userId` says whether an account is linked; no email ever ships. */
 export type OwnerRow = Owner & { userId: string | null };
 
-export type Source = { id: string; type: string; name: string };
+/** GET /api/source: where a copy came from (#151). Only stores so far, and only the name is always known. */
+export type Source = { id: string; type: string; name: string; city: string | null; state: string | null };
 
 export type Copy = {
   id: string;
