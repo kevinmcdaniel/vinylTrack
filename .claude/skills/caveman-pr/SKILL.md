@@ -57,7 +57,8 @@ Behavior, Note.
 `Co-Authored-By`. Same rule as `caveman-commit` — authorship belongs to the person
 opening the PR. Claude Code adds this text on its own by default; it is turned off in
 settings (`attribution.pr: ""`, `attribution.sessionUrl: false`), so don't hand-write
-it back in.
+it back in. Only exception: attribution a cloud session adds itself and Claude can't
+remove may stay (`CLAUDE.md`), even below the issue line.
 
 ```
 <lead — 1-3 caveman sentences: what PR do + why it matter. carries the "why">
@@ -88,7 +89,7 @@ Notes:
 - Prefer **`## how`** when the mechanism is the story (algorithms, comparison keys,
   tricky logic); **`## what`** when it's mostly a list of changes.
 - A **table** in Behavior beats paragraphs when enumerating cases.
-- The issue line is the last line, always. Nothing follows it.
+- The issue line is the last line, always. Nothing follows it, except a cloud-session footer Claude can't remove.
 
 ## Commit-and-PR (compound requests)
 
