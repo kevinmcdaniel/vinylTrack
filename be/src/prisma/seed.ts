@@ -62,7 +62,7 @@ async function main() {
   });
 
   const recordStore = await prisma.source.create({
-    data: { type: 'store', name: 'Vinyl Vault' },
+    data: { type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' },
   });
 
   const milesDavis = await prisma.artist.create({ data: { name: 'Miles Davis', sortName: 'Davis, Miles' } });

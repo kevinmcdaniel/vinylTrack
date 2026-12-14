@@ -1,0 +1,32 @@
+meta {
+  name: create source (duplicate)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/source
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{sharedEmail}}
+}
+
+body:json {
+  {
+    "name": "_bruno_ records",
+    "city": "waco",
+    "state": "tx"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.status: eq 409
+}
+
+docs {
+  Same name, city and state, ignoring case, is already in the family's list (#151). The same name in another city is fine.
+}

@@ -1,0 +1,33 @@
+meta {
+  name: update source
+  type: http
+  seq: 7
+}
+
+patch {
+  url: {{baseUrl}}/api/source/{{brunoSourceId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{sharedEmail}}
+}
+
+body:json {
+  {
+    "city": "Temple"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("changes only what is sent", function() {
+    expect(res.body.data.city).to.equal("Temple");
+    expect(res.body.data.state).to.equal("TX");
+  });
+}

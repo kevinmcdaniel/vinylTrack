@@ -1,0 +1,29 @@
+meta {
+  name: list sources
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/source
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{sharedEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("the seeded store has its city and state (#151)", function() {
+    const vault = (res.body.data || []).find(s => s.name === "Vinyl Vault");
+    expect(vault, "the seeded store is missing — run: docker compose run --rm seed").to.not.be.undefined;
+    expect(vault.city).to.equal("Austin");
+    expect(vault.state).to.equal("TX");
+  });
+}

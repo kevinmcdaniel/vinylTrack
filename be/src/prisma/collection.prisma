@@ -121,10 +121,14 @@ model location {
   @@index([parentLocationId])
 }
 
+// Where a copy came from. Global like artist: one list for the family (#151).
+// The API only makes stores so far; same name + city + state is refused there.
 model source {
   id           String  @id @default(uuid())
   type         String  // person | store | other
   name         String
+  city         String?
+  state        String?
   contactNotes String?
   copies       copy[]
 }
@@ -144,7 +148,9 @@ model copy {
   ownerId      String
   owner        owner     @relation(fields: [ownerId], references: [id])
   sourceId     String?
-  source       source?   @relation(fields: [sourceId], references: [id])
+  // Restrict, not Prisma's SetNull default (#151): deleting a store must not
+  // silently blank where its records were bought.
+  source       source?   @relation(fields: [sourceId], references: [id], onDelete: Restrict)
   dateAcquired DateTime?
   price        Decimal?  @db.Decimal(10, 2)
   condition    String?   // not meaningful for most digital copies

@@ -1,0 +1,21 @@
+meta {
+  name: delete source (non-admin)
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/api/source/{{brunoSourceId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.status: eq 403
+  res.body.data: isNull
+}

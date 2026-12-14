@@ -1,0 +1,24 @@
+meta {
+  name: delete source (still has a copy)
+  type: http
+  seq: 18
+}
+
+delete {
+  url: {{baseUrl}}/api/source/{{brunoSourceId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{adminEmail}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.status: eq 409
+}
+
+docs {
+  #151: a store copies came from can't be deleted. The FK used to be ON DELETE SET NULL, which would have blanked it on those copies. "delete source" in cleanup succeeds once the copy is gone.
+}

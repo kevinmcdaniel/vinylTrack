@@ -1,0 +1,26 @@
+meta {
+  name: create source (missing name)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/source
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "city": "Waco"
+  }
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}

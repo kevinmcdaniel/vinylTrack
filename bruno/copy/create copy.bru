@@ -19,6 +19,7 @@ body:json {
     "albumId": "{{albumId}}",
     "locationId": "{{childLocationId}}",
     "ownerId": "{{kevinOwnerId}}",
+    "sourceId": "{{brunoSourceId}}",
     "condition": "NM",
     "price": 12.5
   }
@@ -37,6 +38,11 @@ tests {
   test("resolves the location and its parent", function() {
     expect(res.body.data.location.name).to.equal("_BRUNO_ Crate 1");
     expect(res.body.data.location.parent.name).to.equal("_BRUNO_ Garage");
+  });
+
+  test("says which store it came from (#151)", function() {
+    expect(res.body.data.source.name).to.equal("_BRUNO_ Records");
+    expect(res.body.data.source.city).to.equal("Temple");
   });
 
   test("carries its own owner, not the location's (#53)", function() {
