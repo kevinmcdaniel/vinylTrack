@@ -41,8 +41,9 @@ export const checkBody = (body: unknown, spec: BodySpec): void => {
   }
 };
 
-// Express 5 parses `?a=1&a=2` into an array and `?a[b]=1` into an object, so
-// every allowed param must come through as one string.
+// Express 5's default (`simple`) query parser turns `?a=1&a=2` into an array;
+// `?a[b]=1` stays a flat `a[b]` key, refused as unknown. So every allowed
+// param must come through as one string.
 export const checkQuery = (query: Request['query'], allowed: readonly string[]): void => {
   for (const [name, value] of Object.entries(query)) {
     if (!allowed.includes(name)) throw new ValidationError(`Unexpected query parameter: ${name}.`);
