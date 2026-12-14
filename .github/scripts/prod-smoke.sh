@@ -43,8 +43,8 @@ for image in be fe mailer migrate; do
 done
 
 wait_healthy() {
-  local service="$1" status="" i
-  for i in $(seq 1 60); do
+  local service="$1" status=""
+  for _ in $(seq 1 60); do
     status="$(docker inspect -f '{{.State.Health.Status}}' "$(cid "$service")" 2> /dev/null)"
     [ "$status" = healthy ] && return 0
     sleep 2
