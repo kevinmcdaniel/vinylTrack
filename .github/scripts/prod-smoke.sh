@@ -70,18 +70,32 @@ for service in db be fe mailer; do
 done
 
 # Distroless images have no shell or nc: node's net module does the probing.
-# Exit 0 = connected, 1 = refused, unresolvable or timed out.
-can_reach() {
+# Exit 0 = connected, 3 = refused, unresolvable or timed out. Anything else
+# means the probe itself couldn't run, so a "can't reach" check only counts on 3.
+probe() {
   compose exec -T "$1" /nodejs/bin/node -e "
     const s = require('net').connect($3, '$2');
     s.on('connect', () => process.exit(0));
-    s.on('error', () => process.exit(1));
-    setTimeout(() => process.exit(1), 3000);"
+    s.on('error', () => process.exit(3));
+    setTimeout(() => process.exit(3), 3000);"
 }
-can_reach be db 5432 || fail "be cannot reach db"
-if can_reach fe db 5432; then fail "fe can reach db"; fi
-# Postgres's image has busybox wget: on an internal network nothing answers.
-if compose exec -T db wget -q -T 5 -O /dev/null http://1.1.1.1/ 2> /dev/null; then fail "db can reach the internet"; fi
+expect_blocked() {
+  probe "$1" "$2" "$3"
+  local code=$?
+  [ "$code" -eq 3 ] || fail "$1 -> $2:$3 should be blocked (probe exited $code)"
+}
+# Positive controls first: each probe works and each container is up.
+probe be db 5432 || fail "be cannot reach db"
+probe fe be 3000 || fail "fe cannot reach be"
+expect_blocked fe db 5432
+# Postgres's image has busybox wget. Check it runs, then that nothing answers
+# outside the internal network: on a timeout or no route wget prints an error
+# and exits 1; any reply at all (even an HTTP error) would mean db got out.
+if ! compose exec -T db wget --help > /dev/null 2>&1; then
+  fail "db: wget unavailable, internet check could not run"
+elif compose exec -T db wget -q -T 5 -O /dev/null http://1.1.1.1/ 2> /dev/null; then
+  fail "db can reach the internet"
+fi
 
 for path in /api/health /sign-in; do
   code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:5201$path")"

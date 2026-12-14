@@ -31,13 +31,13 @@ x-app-env: &app-env
   <<: *db-config
   APP_ENV: production
 
-# Distroless images have no shell, curl or wget, and node isn't on PATH:
-# /nodejs/bin/node's fetch does the probing.
 x-hardened: &hardened
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
 
+# Distroless images have no shell, curl or wget, and node isn't on PATH:
+# /nodejs/bin/node's fetch does the probing.
 x-node-health: &node-health
   interval: 10s
   timeout: 5s
