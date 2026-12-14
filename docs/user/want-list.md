@@ -35,7 +35,7 @@ Tap **Edit** on a want to change its priority or notes. **Delete…** is inside 
 Tap **Found it** when you've bought one.
 
 - The top of the page repeats who already has it. That's a warning, not a stop: sometimes a second copy is the point.
-- Say where it's going and whose it is (you, unless you pick someone else), and add the condition, date and price if you like. You can add a new place or person right there.
+- Say where it's going and whose it is (you, unless you pick someone else), and add the condition, store, date and price if you like. You can add a new place or person right there.
 - For an *Anything by* want, also say which album it is: one already in the collection, or a new title.
 
 Tap **Save — it’s found**. The want comes off the list and you land on the album page, which says where the new copy went. There's no undo, so check before you save.

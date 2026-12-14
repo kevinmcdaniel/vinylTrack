@@ -35,6 +35,12 @@ On a collection, tap **Add copy**. First say which album it is:
 - **Existing album** (the usual one): type part of the title and pick it from the list.
 - **New album**: fill in the title, and the artists, format and year if you know them. If the collection already has an album that looks the same, you'll see it with **Use it instead**. You can still add a new one: a second pressing is fine.
 
-Then say where it's going and whose it is (you, unless you pick someone else), add the condition, date and price if you like, and tap **Add copy**.
+Then say where it's going and whose it is (you, unless you pick someone else), add the condition, store, date and price if you like, and tap **Add copy**.
+
+### Where you bought it
+
+For a physical collection, **Store** says which record store a copy came from. Type part of a name or city and pick the store. If it isn't there, tap **Add**, fill in the city and state, and tap **Add store**: it's picked for this copy and there for the next one. Leave it on **No store** if you don't know.
+
+The whole family shares one list of stores. To see it, fix a store's name or place, or add one ahead of time, tap your name at the top right, then **Stores**. Only a family admin can delete a store, and only when no copy came from it.
 
 An album you don't have yet goes on the [want list](want-list.md) instead.
