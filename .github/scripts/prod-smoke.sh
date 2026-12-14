@@ -88,10 +88,10 @@ expect_blocked() {
 probe be db 5432 || fail "be cannot reach db"
 probe fe be 3000 || fail "fe cannot reach be"
 expect_blocked fe db 5432
-# Postgres's image has busybox wget. Check it runs, then that nothing answers
+# Postgres's image has busybox wget. Check it is there, then that nothing answers
 # outside the internal network: on a timeout or no route wget prints an error
 # and exits 1; any reply at all (even an HTTP error) would mean db got out.
-if ! compose exec -T db wget --help > /dev/null 2>&1; then
+if ! compose exec -T db sh -c 'command -v wget' > /dev/null 2>&1; then
   fail "db: wget unavailable, internet check could not run"
 elif compose exec -T db wget -q -T 5 -O /dev/null http://1.1.1.1/ 2> /dev/null; then
   fail "db can reach the internet"
