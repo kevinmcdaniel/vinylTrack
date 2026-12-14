@@ -40,3 +40,54 @@ check_file() {
 @test "prod compose binds every published port to localhost" {
   check_file "$ROOT_DIR/compose.prod.yml" 1
 }
+
+# Container hardening (#136 part B). Ruby's bundled YAML reads the file on the
+# macOS runner and in cloud sessions alike; each check prints what's missing.
+prod_check() {
+  ruby -ryaml -e '
+    c = YAML.load_file(ARGV[0], aliases: true) rescue YAML.load_file(ARGV[0])
+    svcs = c.fetch("services")
+    bad = []
+    case ARGV[1]
+    when "hardened"
+      svcs.each do |name, s|
+        bad << "#{name}: read_only" unless s["read_only"] == true
+        bad << "#{name}: cap_drop ALL" unless s["cap_drop"] == ["ALL"]
+        bad << "#{name}: no-new-privileges" unless Array(s["security_opt"]).include?("no-new-privileges:true")
+        bad << "#{name}: mem_limit" unless s["mem_limit"].to_s =~ /\A\d+m\z/
+        bad << "#{name}: pids_limit" unless s["pids_limit"].is_a?(Integer)
+        bad << "#{name}: tmpfs /tmp" unless Array(s["tmpfs"]).include?("/tmp")
+      end
+    when "caps"
+      svcs.each do |name, s|
+        next if name == "db"
+        bad << "#{name}: cap_add #{s["cap_add"]}" if s["cap_add"]
+      end
+      want = %w[CHOWN DAC_OVERRIDE FOWNER SETGID SETUID]
+      bad << "db: cap_add #{svcs["db"]["cap_add"]}" unless Array(svcs["db"]["cap_add"]).sort == want
+    when "networks"
+      nets = ->(n) { Array(svcs.dig(n, "networks")) }
+      shared = nets.("fe") & nets.("db")
+      bad << "fe and db share #{shared}" unless shared.empty?
+      bad << "db must be only on data" unless nets.("db") == ["data"]
+      bad << "data must be internal" unless c.dig("networks", "data", "internal") == true
+      bad << "mailnet must be internal" unless c.dig("networks", "mailnet", "internal") == true
+      bad << "fe must reach be" if (nets.("fe") & nets.("be")).empty?
+      bad << "be must reach db" if (nets.("be") & nets.("db")).empty?
+      bad << "migrate must reach db" if (nets.("migrate") & nets.("db")).empty?
+    end
+    abort(bad.join("\n")) unless bad.empty?
+  ' "$ROOT_DIR/compose.prod.yml" "$1"
+}
+
+@test "every prod service is read-only, drops all caps, no-new-privileges, limited" {
+  prod_check hardened
+}
+
+@test "only db adds back the caps its entrypoint needs to drop to postgres" {
+  prod_check caps
+}
+
+@test "fe has no network path to db, and db has no internet" {
+  prod_check networks
+}

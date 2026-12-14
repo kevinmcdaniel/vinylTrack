@@ -12,6 +12,13 @@
 #   Tunnel is the only way in. No seed, no Studio.
 # - `migrate` sits in a profile, so `up -d` never re-runs it; deploy.sh runs it
 #   explicitly with `run --rm migrate` before starting the new images.
+# - Every service is hardened (#136): read-only root filesystem with a tmpfs
+#   where it writes, all capabilities dropped (db adds back the five its
+#   entrypoint needs to drop from root to `postgres`), no-new-privileges, and
+#   memory/pids limits at about 3x measured use (`docker stats`, 2026-12-14;
+#   Postgres gets more, since its buffers grow under load).
+# - Networks: fe <-> be on `app`; be/migrate <-> db on `data` (internal, so db
+#   has no internet and fe no path to it); be <-> mailer on `mailnet`.
 
 x-db-config: &db-config
   DB_HOST: db
@@ -23,6 +30,11 @@ x-db-config: &db-config
 x-app-env: &app-env
   <<: *db-config
   APP_ENV: production
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 
 # Distroless images have no shell, curl or wget, and node isn't on PATH:
 # /nodejs/bin/node's fetch does the probing.
@@ -36,6 +48,13 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    <<: *hardened
+    # The entrypoint starts as root, fixes ownership of the data directory and
+    # socket dir, then drops to `postgres` (su-exec): these five, nothing else.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    tmpfs: [/tmp, /var/run/postgresql]
+    mem_limit: 512m
+    pids_limit: 256
     environment:
       POSTGRES_DB: vinyltrack
       POSTGRES_USER: vinyltrack
@@ -43,7 +62,7 @@ services:
     secrets: [db_password]
     volumes:
       - vinyldb:/var/lib/postgresql/data
-    networks: [backend]
+    networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U vinyltrack -d vinyltrack"]
       interval: 5s
@@ -55,9 +74,13 @@ services:
     image: ghcr.io/kevinmcdaniel/vinyltrack-migrate:${VINYLTRACK_VERSION:?set VINYLTRACK_VERSION to the release tag}
     profiles: [migrate]
     restart: "no"
+    <<: *hardened
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    pids_limit: 64
     environment: *app-env
     secrets: [db_password]
-    networks: [backend]
+    networks: [data]
     depends_on:
       db:
         condition: service_healthy
@@ -65,6 +88,10 @@ services:
   be:
     image: ghcr.io/kevinmcdaniel/vinyltrack-be:${VINYLTRACK_VERSION:?set VINYLTRACK_VERSION to the release tag}
     restart: unless-stopped
+    <<: *hardened
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    pids_limit: 128
     environment:
       <<: *app-env
       PORT: "3000"
@@ -76,7 +103,8 @@ services:
       MAILER_TOKEN_FILE: /run/secrets/mailer_token
     # Auth secrets go to be only; migrate needs just the DB (#73).
     secrets: [db_password, internal_api_secret, turnstile_secret_key, mailer_token]
-    networks: [backend, mailnet]
+    # `app` also carries be's own calls out (Turnstile siteverify).
+    networks: [app, data, mailnet]
     depends_on:
       db:
         condition: service_healthy
@@ -87,6 +115,11 @@ services:
   fe:
     image: ghcr.io/kevinmcdaniel/vinyltrack-fe:${VINYLTRACK_VERSION:?set VINYLTRACK_VERSION to the release tag}
     restart: unless-stopped
+    <<: *hardened
+    # Next writes its fetch and image caches under .next/cache.
+    tmpfs: [/tmp, /app/.next/cache]
+    mem_limit: 256m
+    pids_limit: 128
     environment:
       APP_ENV: production
       BE_URL: http://be
@@ -101,7 +134,8 @@ services:
       GOOGLE_OAUTH_CLIENT_SECRET_FILE: /run/secrets/google_oauth_client_secret
     # Never db_password (#65, #73).
     secrets: [auth_secret, internal_api_secret, google_oauth_client_secret]
-    networks: [backend]
+    # Never `data`: fe has no route to Postgres. `app` lets it call Google.
+    networks: [app]
     ports:
       - "127.0.0.1:${FE_PORT_EXT:-5201}:4000"
     depends_on:
@@ -117,6 +151,10 @@ services:
   mailer:
     image: ghcr.io/kevinmcdaniel/vinyltrack-mailer:${VINYLTRACK_VERSION:?set VINYLTRACK_VERSION to the release tag}
     restart: unless-stopped
+    <<: *hardened
+    tmpfs: [/tmp]
+    mem_limit: 128m
+    pids_limit: 64
     environment:
       APP_ENV: production
       PORT: "3000"
@@ -133,7 +171,11 @@ services:
       test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 
 networks:
-  backend: {}
+  # fe <-> be, with a way out: fe calls Google, be calls Turnstile.
+  app: {}
+  # be and migrate <-> db only. Internal: Postgres has no route out.
+  data:
+    internal: true
   # be <-> mailer only, and no route out.
   mailnet:
     internal: true
