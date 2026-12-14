@@ -4,6 +4,7 @@ import { requireActiveUser } from '../common/authorize.js';
 import { requireCollectionAccess, requireCollectionAccessForCreate } from '../common/policy.js';
 import { routeParam } from '../common/utils.js';
 import { prisma } from '../database.js';
+import { validateBody, validateQuery } from '../common/validate.js';
 
 const resolveByCopyId = async (req: Request) => {
   const copy = await prisma.copy.findUnique({
@@ -28,12 +29,15 @@ const resolveByAlbumInBody = async (req: Request): Promise<string | null | undef
   return existing?.collectionId ?? null;
 };
 
+// A copy's own fields; create also names its album (#123).
+const copyFields = { locationId: 'text', ownerId: 'text', sourceId: 'text?', dateAcquired: 'parsed', price: 'parsed', condition: 'text?', notes: 'text?' } as const;
+
 export const copyRoute = express.Router();
 
 copyRoute.use(requireActiveUser);
 
-copyRoute.get('/', listCopies);
+copyRoute.get('/', validateQuery('albumId', 'locationId', 'includeSublocations'), listCopies);
 copyRoute.get('/:id', requireCollectionAccess(resolveByCopyId), getCopy);
-copyRoute.post('/', requireCollectionAccessForCreate(resolveByAlbumInBody), createCopy);
-copyRoute.patch('/:id', requireCollectionAccess(resolveByCopyId), updateCopy);
+copyRoute.post('/', validateBody({ albumId: 'text', album: 'parsed', ...copyFields }), requireCollectionAccessForCreate(resolveByAlbumInBody), createCopy);
+copyRoute.patch('/:id', validateBody(copyFields), requireCollectionAccess(resolveByCopyId), updateCopy);
 copyRoute.delete('/:id', requireCollectionAccess(resolveByCopyId), deleteCopy);

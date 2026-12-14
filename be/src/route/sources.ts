@@ -1,12 +1,13 @@
 import express from 'express';
 import { listSources, getSource, createSource, updateSource, deleteSource } from '../controller/source.js';
 import { requireActiveUser, requireAdmin } from '../common/authorize.js';
+import { validateQuery } from '../common/validate.js';
 
 export const sourceRoute = express.Router();
 
 sourceRoute.use(requireActiveUser);
 
-sourceRoute.get('/', listSources);
+sourceRoute.get('/', validateQuery(), listSources);
 sourceRoute.get('/:id', getSource);
 sourceRoute.post('/', createSource);
 sourceRoute.patch('/:id', updateSource);

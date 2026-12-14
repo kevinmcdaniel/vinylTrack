@@ -13,10 +13,13 @@ import {
 // Linking an owner to an account (#102 task 0) is the admin's call — the
 // approve flow on /admin/requests — so a non-admin may not send `userId` at
 // all, `null` (unlink) included. Renaming stays open to every active user.
-const assertMayLink = (req: Request) => {
-  if ('userId' in req.body && !req.user?.isAdmin) {
-    throw new ForbiddenError('Only an admin can link an owner to an account.');
-  }
+// Route middleware, ahead of body validation, so the answer is the 403 no
+// matter what shape the value has (#136).
+export const requireAdminToLink = (req: Request, _res: Response, next: NextFunction) => {
+  const body: unknown = req.body;
+  const sendsUserId = typeof body === 'object' && body !== null && Object.hasOwn(body, 'userId');
+  if (sendsUserId && !req.user?.isAdmin) return next(new ForbiddenError('Only an admin can link an owner to an account.'));
+  next();
 };
 
 const isPrismaError = (error: unknown, code: string): boolean =>
@@ -44,7 +47,6 @@ export const getOwner = async (req: Request, res: Response, next: NextFunction) 
 
 export const createOwner = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    assertMayLink(req);
     const { name, userId } = req.body;
     if (!name) throw new ValidationError('name is required.');
     if (userId && (await userHasOwner(userId))) {
@@ -63,7 +65,6 @@ export const updateOwner = async (req: Request, res: Response, next: NextFunctio
     const id = routeParam(req.params.id);
     const existing = await getOwnerService(id);
     if (!existing) throw new NotFoundError(`Owner id:${id} not found.`);
-    assertMayLink(req);
     const { name, userId } = req.body;
     if (userId && (await userHasOwner(userId, id))) {
       throw new ConflictError('That user already has an owner.');

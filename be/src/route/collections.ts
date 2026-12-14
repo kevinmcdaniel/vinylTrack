@@ -12,6 +12,7 @@ import {
 import { requireActiveUser } from '../common/authorize.js';
 import { requireCollectionAccess, requireCollectionOwner } from '../common/policy.js';
 import { routeParam } from '../common/utils.js';
+import { validateQuery } from '../common/validate.js';
 
 // The resource *is* the collection, so the access check resolves to the route
 // param itself — an inaccessible collection reads as 404, same as album/copy/want.
@@ -23,7 +24,7 @@ collectionRoute.use(requireActiveUser);
 
 // Create (#73) so an empty production can start; rename and shares are the
 // owner's settings (#125). Delete stays open in #26.
-collectionRoute.get('/', listCollections);
+collectionRoute.get('/', validateQuery(), listCollections);
 collectionRoute.post('/', createCollection);
 collectionRoute.get('/:id', requireCollectionAccess(resolveSelf), getCollection);
 collectionRoute.patch('/:id', requireCollectionOwner(resolveSelf), updateCollection);
