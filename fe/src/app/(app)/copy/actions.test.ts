@@ -16,7 +16,7 @@ vi.mock('@/lib/api', () => ({
   apiDelete: (...a: unknown[]) => apiDelete(...a),
 }));
 
-const { createCopy, updateCopy, deleteCopy, createOwnerInline, createLocationInline, addCopy, searchAlbums, findAlbumMatches } = await import('./actions');
+const { createCopy, updateCopy, deleteCopy, createOwnerInline, createLocationInline, createStoreInline, addCopy, searchAlbums, findAlbumMatches } = await import('./actions');
 
 const form = (fields: Record<string, string>) => {
   const f = new FormData();
@@ -69,6 +69,59 @@ describe('updateCopy', () => {
     apiPatch.mockRejectedValue(new ApiError(406, 'x'));
     await expect(updateCopy(form({ id: 'cp-1', albumId: 'a-1', locationId: 'l-x', ownerId: 'o-1' })))
       .rejects.toThrow('REDIRECT /copy/cp-1/edit?error=invalid');
+  });
+});
+
+// #151: the store picker posts sourceId, blank for "No store". A digital
+// copy's form has no picker, so its save must not touch the store.
+describe('the store a copy came from', () => {
+  const ids = { albumId: 'a-1', locationId: 'l-1', ownerId: 'o-1' };
+
+  it('goes out on create when picked, and is left out for No store', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-1', albumId: 'a-1' });
+    await expect(createCopy(form({ ...ids, sourceId: 's-1' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1]).toEqual({ ...ids, sourceId: 's-1' });
+    await expect(createCopy(form({ ...ids, sourceId: '' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[1]![1]).not.toHaveProperty('sourceId');
+    await expect(addCopy(form({ ...ids, collectionId: 'c-1', albumMode: 'existing', sourceId: 's-1' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[2]![1]).toMatchObject({ sourceId: 's-1' });
+  });
+
+  it.each([
+    ['sets a picked store', { sourceId: 's-2' }, 's-2'],
+    ['clears it for No store', { sourceId: '' }, null],
+  ])('edit %s', async (_case, fields, expected) => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateCopy(form({ id: 'cp-1', ...ids, ...fields }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1]).toHaveProperty('sourceId', expected);
+  });
+
+  it('edit leaves the store alone when the form has no store field', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateCopy(form({ id: 'cp-1', ...ids }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1]).not.toHaveProperty('sourceId');
+  });
+});
+
+describe('createStoreInline', () => {
+  const vault = { id: 's-1', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' };
+
+  it('creates the store, blanks as null, and hands back its full label', async () => {
+    apiPost.mockResolvedValue({ ...vault, id: 's-9', name: 'Discogs', city: null, state: null });
+    await expect(createStoreInline({ name: ' Discogs ', city: ' ', state: '' })).resolves.toEqual({ item: { id: 's-9', label: 'Discogs' } });
+    expect(apiPost).toHaveBeenCalledWith('/source', { name: 'Discogs', city: null, state: null });
+  });
+
+  it('hands back the store already in the list on a 409, whatever the case', async () => {
+    apiPost.mockRejectedValue(new ApiError(409, 'x'));
+    apiGet.mockResolvedValue([{ ...vault, id: 's-0', city: 'Waco' }, vault]);
+    await expect(createStoreInline({ name: 'vinyl vault', city: 'AUSTIN', state: 'tx' }))
+      .resolves.toEqual({ item: { id: 's-1', label: 'Vinyl Vault, Austin, TX' } });
+  });
+
+  it('answers any other refusal with its code', async () => {
+    apiPost.mockRejectedValue(new ApiError(406, 'x'));
+    await expect(createStoreInline({ name: '', city: '', state: '' })).resolves.toEqual({ error: 'invalid' });
   });
 });
 

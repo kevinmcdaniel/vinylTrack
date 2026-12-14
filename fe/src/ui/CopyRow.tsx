@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import LocationPath from './LocationPath';
 import { locationPath, showsPhysicalDetail } from '@/lib/filters';
+import { storeLabel } from '@/lib/stores';
 import type { Copy } from '@/lib/types';
 
 const formatAcquired = (copy: Copy): string | null => {
   const parts: string[] = [];
-  if (copy.source) parts.push(copy.source.name);
+  if (copy.source) parts.push(storeLabel(copy.source));
   if (copy.dateAcquired) parts.push(new Date(copy.dateAcquired).toLocaleDateString());
   if (copy.price) parts.push(`$${Number(copy.price).toFixed(2)}`);
   return parts.length ? parts.join(' · ') : null;

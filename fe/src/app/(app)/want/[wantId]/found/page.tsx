@@ -4,10 +4,11 @@ import { apiGet, ApiError } from '@/lib/api';
 import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
 import { requireActiveUser } from '@/lib/session';
-import type { Album, Collection, Location, OwnerRow, WantItem } from '@/lib/types';
+import { storeOptions } from '@/lib/stores';
+import type { Album, Collection, Location, OwnerRow, Source, WantItem } from '@/lib/types';
 import { matchLines, wantPhrase, wantTitle } from '@/lib/wants';
 import CopyForm from '@/ui/CopyForm';
-import { createLocationInline, createOwnerInline } from '../../../copy/actions';
+import { createLocationInline, createOwnerInline, createStoreInline } from '../../../copy/actions';
 import { markFound } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,7 @@ const MESSAGES = {
   'invalid': 'Pick a location and an owner, both from this collection, and say which album it is.',
   'both': 'Pick an album from the list or type a new title, not both.',
   'not-found': 'That want was already marked found or removed.',
-  'in-use': 'That location, owner or album no longer exists. Pick again.',
+  'in-use': 'That location, owner, store or album no longer exists. Pick again.',
   'forbidden': 'You can’t add copies to this collection.',
 };
 
@@ -42,10 +43,11 @@ export default async function FoundPage({ params, searchParams }: Props) {
     if (e instanceof ApiError && e.notFound) notFound();
     throw e;
   }
-  const [collection, locations, owners, artistAlbums] = await Promise.all([
+  const [collection, locations, owners, stores, artistAlbums] = await Promise.all([
     apiGet<Collection>(`/collection/${encodeURIComponent(want.collectionId)}`),
     apiGet<Location[]>('/location', { collectionId: want.collectionId }),
     apiGet<OwnerRow[]>('/owner'),
+    apiGet<Source[]>('/source'),
     // An artist want doesn't name its album yet: offer theirs in this collection.
     want.album ? Promise.resolve([] as Album[]) : apiGet<Album[]>('/album', { collectionId: want.collectionId, artistId: want.artistId ?? '' }),
   ]);
@@ -76,10 +78,12 @@ export default async function FoundPage({ params, searchParams }: Props) {
         physical={showsPhysicalDetail(collection.kind)}
         locations={locationOptions(locations)}
         owners={ownerOptions(owners)}
+        stores={storeOptions(stores)}
         defaultOwnerId={myOwnerId}
         action={markFound}
         createLocation={createLocationInline.bind(null, collection.id, kind)}
         createOwner={createOwnerInline}
+        createStore={createStoreInline}
         submitLabel="Save — it’s found"
         error={typeof error === 'string' ? error : undefined}
         messages={MESSAGES}

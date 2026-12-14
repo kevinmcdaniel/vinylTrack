@@ -30,6 +30,7 @@ const signedIn = (kind = 'physical', routes: Record<string, () => Response> = {}
     if (routes[url.pathname]) return routes[url.pathname]();
     if (url.pathname.endsWith('/auth/me')) return reply(200, me);
     if (url.pathname.endsWith('/album/a-1')) return reply(200, album(kind));
+    if (url.pathname.endsWith('/source')) return reply(200, [{ id: 's-1', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' }]);
     if (url.pathname.endsWith('/owner')) return reply(200, owners);
     if (url.pathname.endsWith('/location') && url.searchParams.get('collectionId') === 'c1') return reply(200, locations);
     return reply(404);
@@ -60,12 +61,16 @@ describe('/album/[id]/copy/new', () => {
     expect(await html()).toMatch(/<option value="o-1" selected="">Kevin<\/option>/);
   });
 
-  it('asks for condition on a physical collection only', async () => {
+  it('asks for condition and store on a physical collection only', async () => {
     signedIn('physical');
-    expect(await html()).toContain('name="condition"');
+    const physical = await html();
+    expect(physical).toContain('name="condition"');
+    expect(physical).toContain('Vinyl Vault, Austin, TX');
     vi.restoreAllMocks();
     signedIn('digital');
-    expect(await html()).not.toContain('name="condition"');
+    const digital = await html();
+    expect(digital).not.toContain('name="condition"');
+    expect(digital).not.toContain('name="sourceId"');
   });
 
   it('404s an album the caller can’t see', async () => {

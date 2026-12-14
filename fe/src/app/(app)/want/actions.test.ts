@@ -23,10 +23,10 @@ describe('markFound', () => {
   it('posts the copy fields and opens the album with the new copy flagged', async () => {
     apiPost.mockResolvedValue(found);
     await expect(markFound(form({
-      id: 'w/1', locationId: 'l1', ownerId: 'o1', condition: ' VG+ ', notes: '', dateAcquired: '2024-05-01', price: '12.50',
+      id: 'w/1', locationId: 'l1', ownerId: 'o1', sourceId: 's1', condition: ' VG+ ', notes: '', dateAcquired: '2024-05-01', price: '12.50',
     }))).rejects.toThrow(/^REDIRECT \/album\/kob\?found=cp%201$/);
     expect(apiPost).toHaveBeenCalledWith('/want/w%2F1/found', {
-      locationId: 'l1', ownerId: 'o1', condition: 'VG+', dateAcquired: '2024-05-01T00:00:00.000Z', price: 12.5,
+      locationId: 'l1', ownerId: 'o1', sourceId: 's1', condition: 'VG+', dateAcquired: '2024-05-01T00:00:00.000Z', price: 12.5,
     });
   });
 

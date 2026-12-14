@@ -27,6 +27,7 @@ const signedIn = () => {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/auth/me')) return reply(200, me);
     if (url.pathname.endsWith('/collection/c1')) return reply(200, collection);
+    if (url.pathname.endsWith('/source')) return reply(200, [{ id: 's-1', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' }]);
     if (url.pathname.endsWith('/owner')) return reply(200, owners);
     if (url.pathname.endsWith('/artist')) return reply(200, [{ id: 'ar-1', name: 'Miles Davis' }]);
     if (url.pathname.endsWith('/location') && url.searchParams.get('collectionId') === 'c1') return reply(200, locations);
@@ -51,6 +52,7 @@ describe('/collection/[id]/copy/new', () => {
     expect(out).toMatch(/<input type="hidden" name="collectionId" value="c1"\/>/);
     expect(out).toContain('name="albumMode"');
     expect(out).toContain('Basement');
+    expect(out).toContain('Vinyl Vault, Austin, TX');
     expect(out).toMatch(/<option value="o-1" selected="">Kevin<\/option>/);
   });
 

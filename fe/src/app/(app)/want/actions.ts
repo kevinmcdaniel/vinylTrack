@@ -17,7 +17,7 @@ export async function markFound(formData: FormData) {
   const id = field(formData, 'id');
   const form = `/want/${enc(id)}/found`;
   const body: Record<string, unknown> = { locationId: field(formData, 'locationId'), ownerId: field(formData, 'ownerId') };
-  for (const name of ['condition', 'notes'] as const) if (field(formData, name)) body[name] = field(formData, name);
+  for (const name of ['condition', 'notes', 'sourceId'] as const) if (field(formData, name)) body[name] = field(formData, name);
   const [day, price] = [dayOf(formData), priceOf(formData)];
   if (day) body.dateAcquired = day;
   if (price !== null) body.price = price;
