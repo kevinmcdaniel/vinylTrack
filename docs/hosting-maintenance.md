@@ -194,6 +194,7 @@ Both stream `pg_dump | gzip | age` out of the `db` container: no container mount
 - **Status:** `deploy.sh status` prints `backup: newest vinyltrack-<utc>.sql.gz.age`, or `backup: drive not mounted` or `not configured`. A date that isn't last night means the job stopped; its log is `/Library/Logs/com.vinyltrack.backup.{out,err}.log`, and failures also go to `log show --predicate 'senderImagePath CONTAINS "logger"' --last 1d | grep vinyltrack-backup`.
 - **Drive unplugged:** the job checks the drive is really mounted (macOS leaves an empty `/Volumes/<name>` folder behind), writes nothing, prunes nothing and exits non-zero. Plug it back in; the next night catches up.
 - **A failed night never deletes a good backup:** pruning only runs after a dump succeeds.
+- **`launchctl print system/com.vinyltrack.backup` shows `last exit code = 78: EX_CONFIG` and the logs are empty:** launchd couldn't start the job at all, so `backup.sh` never ran. That usually means a `UserName` or `GroupName` it can't resolve. The plist sets no `GroupName`, because `_vinyltrack` has no group of its own (#160). If running the script by hand as `_vinyltrack` works, look at the plist, not the script.
 
 ### One-time setup
 
