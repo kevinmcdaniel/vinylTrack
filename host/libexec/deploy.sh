@@ -14,6 +14,8 @@ ROOT=/Users/_vinyltrack
 REPO=kevinmcdaniel/vinylTrack
 PROJECT=vinyltrack
 HEALTH_TRIES=60       # × 2s
+VOLUMES_ROOT=/Volumes # where macOS mounts external drives
+PRE_DEPLOY_KEEP=5     # pre-deploy dumps kept in $ROOT/backups
 TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$'
 
 log() {
@@ -45,16 +47,71 @@ fetch_release() {
   mv "$dir/compose.prod.yml.tmp" "$dir/compose.prod.yml"
 }
 
-backup() {
-  local tag="$1" current file
-  current="$(current_version)" || return 0   # first deploy: nothing to back up
-  mkdir -p "$ROOT/backups" || return 1
-  file="$ROOT/backups/pre-$tag-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
-  log "backing up database (running $current) to $file"
-  if ! compose "$(compose_file "$current")" exec -T db pg_dump -U vinyltrack -d vinyltrack | gzip > "$file"; then
-    rm -f "$file"
+# ── backups (#136) ───────────────────────────────────────────────────────
+# Every dump is streamed pg_dump | gzip | age to the public key in
+# $ROOT/backup.pub; the private key lives off the Mac and is only needed to
+# restore. Nothing unencrypted touches a disk, and a dump only gets its final
+# name once complete. Shared by the pre-deploy dump and backup.sh (nightly).
+
+dump_encrypted() {
+  local file="$1" current key="$ROOT/backup.pub"
+  current="$(current_version)" || { log "nothing deployed: nothing to back up"; return 1; }
+  [ -s "$key" ] || { log "no backup key at $key (docs/hosting-maintenance.md, Backups)"; return 1; }
+  # pipefail here, not left to the caller: without it a failed pg_dump hides
+  # behind gzip and age succeeding, and an empty "backup" looks good. The
+  # caller has VINYLTRACK_VERSION set (compose.prod.yml requires it).
+  if ! ( set -o pipefail
+         compose "$(compose_file "$current")" exec -T db pg_dump -U vinyltrack -d vinyltrack | gzip | age -R "$key" -o "$file.part" ); then
+    rm -f "$file.part"
     return 1
   fi
+  mv "$file.part" "$file"
+}
+
+# Deletes all but the newest $3 files in $1 named like $2 (timestamped names
+# sort by age).
+keep_newest() {
+  local dir="$1" pattern="$2" keep="$3" old
+  find "$dir" -maxdepth 1 -type f -name "$pattern" | sort -r | tail -n +"$((keep + 1))" |
+    while IFS= read -r old; do rm -f "$old"; done
+}
+
+# VINYLTRACK_BACKUP_DIR from $ROOT/.env: the nightly backup's folder on the USB drive.
+backup_dir() {
+  [ -f "$ROOT/.env" ] && sed -n 's/^VINYLTRACK_BACKUP_DIR=//p' "$ROOT/.env" | tail -1
+}
+
+# The drive a backup dir sits on: $VOLUMES_ROOT/<name>, or nothing.
+backup_volume() {
+  case "$1" in
+    "$VOLUMES_ROOT"/?*) echo "$VOLUMES_ROOT/$(echo "${1#"$VOLUMES_ROOT"/}" | cut -d/ -f1)" ;;
+  esac
+}
+
+# macOS leaves an empty folder behind when a drive is unplugged, so the folder
+# existing proves nothing: the volume must show up in `mount`.
+drive_mounted() {
+  mount | grep -qF " on $1 ("
+}
+
+backup_status() {
+  local dir volume newest
+  dir="$(backup_dir)"
+  if [ -z "$dir" ]; then echo "backup: not configured (VINYLTRACK_BACKUP_DIR)"; return; fi
+  volume="$(backup_volume "$dir")"
+  if [ -z "$volume" ] || ! drive_mounted "$volume"; then echo "backup: drive not mounted ($dir)"; return; fi
+  newest="$(find "$dir/daily" -maxdepth 1 -type f -name 'vinyltrack-*.sql.gz.age' 2>/dev/null | sort -r | head -1)"
+  if [ -n "$newest" ]; then echo "backup: newest $(basename "$newest")"; else echo "backup: newest none yet"; fi
+}
+
+backup() {
+  local tag="$1" file
+  current_version > /dev/null || return 0   # first deploy: nothing to back up
+  mkdir -p "$ROOT/backups" || return 1
+  file="$ROOT/backups/pre-$tag-$(date -u +%Y%m%dT%H%M%SZ).sql.gz.age"
+  log "backing up database (running $(current_version)) to $file"
+  dump_encrypted "$file" || return 1
+  keep_newest "$ROOT/backups" 'pre-*.sql.gz.age' "$PRE_DEPLOY_KEEP"
 }
 
 # Every long-running service in *that release's* compose file must be healthy
@@ -120,6 +177,7 @@ do_status() {
   local current
   current="$(current_version)" || { echo "deploy: nothing deployed yet"; return 1; }
   echo "deploy: current version $current"
+  backup_status
   export VINYLTRACK_VERSION="$current"
   compose "$(compose_file "$current")" ps
   wait_healthy "$(compose_file "$current")" 1

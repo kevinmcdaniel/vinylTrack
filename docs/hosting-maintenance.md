@@ -43,12 +43,11 @@ Order matters: back up first, reboot last.
    ```
    It prints the running release and `ps`, and exits non-zero unless `db`, `be` and `fe` are all healthy.
    Also check that the tunnel shows **Healthy** in Zero Trust → Networks → Tunnels.
-2. **Take a backup now,** not last night's:
+2. **Take a backup now,** not last night's: run the nightly job by hand. It writes an encrypted dump to the USB drive ([Backups](#backups)):
    ```bash
-   v=$(cat /Users/_vinyltrack/current-version)
-   sudo -u _vinyltrack -H sh -c "cd && VINYLTRACK_VERSION=$v docker compose -p vinyltrack -f releases/$v/compose.prod.yml exec -T db pg_dump -U vinyltrack -d vinyltrack | gzip > backups/manual-\$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
+   sudo -u _vinyltrack -H /usr/local/libexec/vinyltrack/backup.sh
    ```
-   Every deploy also takes one automatically (`backups/pre-<tag>-*.sql.gz`, [hosting-deploy.md](hosting-deploy.md)). A scheduled nightly backup isn't built yet.
+   Every deploy also takes one automatically (`backups/pre-<tag>-*.sql.gz.age`, [hosting-deploy.md](hosting-deploy.md)).
 3. **Homebrew:**
    ```bash
    brew update
@@ -168,7 +167,7 @@ Same steps as the monthly window, for just the affected piece.
 
 ## Quarterly
 
-- **Restore test:** restore the latest backup into a scratch database, and spot-check row counts against production. A backup that has never been restored doesn't count.
+- **Restore test:** the [restore drill](#restore-drill) below. A backup that has never been restored doesn't count.
 - **Battery and hardware:** the one physical step. A laptop that's always charging can end up with a **swollen battery**, which is a fire and hardware risk. Look for a lifted trackpad, a case that rocks on a flat surface, or a gap at the seams. Remotely, check the condition and cycle count:
   ```bash
   system_profiler SPPowerDataType | grep -E 'Cycle Count|Condition|Maximum Capacity'
@@ -179,7 +178,95 @@ Same steps as the monthly window, for just the affected piece.
   df -h /
   sudo -u _vinyltrack -H colima ssh -- df -h
   ```
-  Also prune old backups if the retention job isn't keeping up.
+  The nightly job prunes the drive itself (14 daily, 8 weekly) and each deploy keeps its last 5 dumps. Check the drive too: `df -h /Volumes/<drive>`.
+
+## Backups
+
+The database lives inside Colima's VM disk, so losing the VM loses the data. Two kinds of backup, both encrypted with [`age`](https://github.com/FiloSottile/age) to a key whose private half is **never on the Mac** (FileVault is off by design, for unattended reboots):
+
+| what | where | kept | taken by |
+|---|---|---|---|
+| nightly | `<drive>/vinyltrack/daily/vinyltrack-<utc>.sql.gz.age`, Sunday's also in `weekly/` | 14 daily, 8 weekly | `backup.sh`, LaunchDaemon `com.vinyltrack.backup`, 03:17 |
+| pre-deploy | `/Users/_vinyltrack/backups/pre-<tag>-<utc>.sql.gz.age` | last 5 | `deploy.sh`, before every deploy or rollback |
+
+Both stream `pg_dump | gzip | age` out of the `db` container: no container mounts the drive, and nothing unencrypted is written anywhere. The drive is the USB drive plugged into the Mac. It survives a dead VM or a dead internal disk, but not fire or theft of the whole desk: it is **not off-site**.
+
+- **Status:** `deploy.sh status` prints `backup: newest vinyltrack-<utc>.sql.gz.age`, or `backup: drive not mounted` or `not configured`. A date that isn't last night means the job stopped; its log is `/Library/Logs/com.vinyltrack.backup.{out,err}.log`, and failures also go to `log show --predicate 'senderImagePath CONTAINS "logger"' --last 1d | grep vinyltrack-backup`.
+- **Drive unplugged:** the job checks the drive is really mounted (macOS leaves an empty `/Volumes/<name>` folder behind), writes nothing, prunes nothing and exits non-zero. Plug it back in; the next night catches up.
+- **A failed night never deletes a good backup:** pruning only runs after a dump succeeds.
+
+### One-time setup
+
+Do this **before** reinstalling the host scripts from #136: the new `deploy.sh` refuses to deploy without the key, so a deploy without it stops at its backup step, before anything changes.
+
+1. **The key, on your laptop** (never on the Mac):
+   ```bash
+   brew install age
+   age-keygen -o vinyltrack-backup.key       # prints "Public key: age1..."
+   ```
+   Put `vinyltrack-backup.key` in your password manager (as a file or secure note), then delete it from disk. **Without it no backup can ever be restored.**
+2. **The public key, on the Mac:**
+   ```bash
+   brew install age
+   echo 'age1...' | sudo tee /Users/_vinyltrack/backup.pub >/dev/null      # the "Public key:" line
+   sudo chown _vinyltrack /Users/_vinyltrack/backup.pub && sudo chmod 644 /Users/_vinyltrack/backup.pub
+   ```
+3. **The drive:** format it APFS (Disk Utility), give it a name without spaces (e.g. `VinylBackup`), and let `_vinyltrack` write to it:
+   ```bash
+   sudo mkdir -p /Volumes/VinylBackup/vinyltrack && sudo chown _vinyltrack /Volumes/VinylBackup/vinyltrack
+   ```
+   If the folder shows as owned by your user, the volume ignores ownership; that works too. Then add the path to `/Users/_vinyltrack/.env`:
+   ```bash
+   echo 'VINYLTRACK_BACKUP_DIR=/Volumes/VinylBackup/vinyltrack' | sudo tee -a /Users/_vinyltrack/.env >/dev/null
+   ```
+4. **The scripts:** reinstall `host/libexec/` ([hosting-deploy.md](hosting-deploy.md#one-time-setup) step 1, which now includes `backup.sh`).
+5. **The LaunchDaemon:**
+   ```bash
+   sudo install -o root -g wheel -m 644 com.vinyltrack.backup.plist /Library/LaunchDaemons/
+   sudo touch /Library/Logs/com.vinyltrack.backup.{out,err}.log && sudo chown _vinyltrack /Library/Logs/com.vinyltrack.backup.{out,err}.log
+   sudo launchctl bootstrap system /Library/LaunchDaemons/com.vinyltrack.backup.plist
+   ```
+   (`scp host/launchd/com.vinyltrack.backup.plist vinyl.admin:` from the repo first.)
+6. **Run it once now,** then check status shows it:
+   ```bash
+   sudo launchctl kickstart -k system/com.vinyltrack.backup
+   sudo -u _vinyltrack -H /usr/local/libexec/vinyltrack/deploy.sh status | grep backup
+   ```
+7. **Old plaintext dumps:** deploys before #136 left unencrypted `pre-*.sql.gz` files. Once the first nightly backup exists, delete them: `sudo rm /Users/_vinyltrack/backups/pre-*.sql.gz`.
+8. **Run the [restore drill](#restore-drill) once.**
+
+### Restore drill
+
+On your laptop, which has Docker and the key. Nothing on the Mac changes.
+
+```bash
+scp vinyl.admin:/Volumes/VinylBackup/vinyltrack/daily/<newest>.sql.gz.age .
+# key from the password manager into a file for the drill, deleted at the end
+docker run -d --rm --name vt-restore -e POSTGRES_PASSWORD=drill postgres:17-alpine
+sleep 5
+age -d -i vinyltrack-backup.key <newest>.sql.gz.age | gunzip | docker exec -i vt-restore psql -q -U postgres
+docker exec vt-restore psql -U postgres -c 'select (select count(*) from "user") users, (select count(*) from album) albums, (select count(*) from copy) copies'
+docker stop vt-restore && rm vinyltrack-backup.key <newest>.sql.gz.age
+```
+
+Compare the counts with the app (Collections page, admin Users page). Record the date in the quarterly checklist.
+
+### Restoring production
+
+Only for real data loss. **Stop `fe` first and keep it stopped until the restore is done:** while the database is empty, the first person to sign in becomes admin.
+
+```bash
+# on the Mac, as the admin
+v=$(cat /Users/_vinyltrack/current-version)
+dc() { sudo -u _vinyltrack -H sh -c "cd && VINYLTRACK_VERSION=$v docker compose -p vinyltrack --env-file .env -f releases/$v/compose.prod.yml $*"; }
+dc stop fe
+dc exec -T db psql -U vinyltrack -d vinyltrack -c "'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'"
+```
+Then from your laptop, streaming the decrypted dump straight into `psql` so it never lands on the Mac's disk:
+```bash
+age -d -i vinyltrack-backup.key <file>.sql.gz.age | gunzip | ssh vinyl.admin "sudo -u _vinyltrack -H sh -c 'cd && VINYLTRACK_VERSION=$v docker compose -p vinyltrack --env-file .env -f releases/$v/compose.prod.yml exec -T db psql -q -U vinyltrack -d vinyltrack'"
+```
+Check `deploy.sh status`, then `dc start fe` and sign in as the admin straight away. A dump from an older release than the one running is fine: its `_prisma_migrations` table comes with it, and the next deploy runs any migrations it lacks.
 
 ## Rotation
 

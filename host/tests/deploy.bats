@@ -35,6 +35,14 @@ setup() {
     while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
     echo "services: {}" > "$out"
   }
+  # Stands in for age (#136): writes a marker plus the stream to -o.
+  age() {
+    echo "age $*" >> "$CALLS"
+    local out=""
+    while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
+    { echo "AGE-ENCRYPTED"; cat; } > "$out"
+  }
+  echo "age1testrecipient" > "$ROOT/backup.pub"
   sleep() { :; }
   logger() { :; }
 }
@@ -88,7 +96,38 @@ line_of() { grep -n -- "$1" "$CALLS" | head -1 | cut -d: -f1; }
   [ "$status" -eq 0 ]
   [ "$(line_of pg_dump)" -lt "$(line_of "compose .* pull")" ]
   grep -q -- "-f $ROOT/releases/v1.2.2/compose.prod.yml exec -T db pg_dump" "$CALLS"
-  ls "$ROOT"/backups/pre-v1.2.3-*.sql.gz >/dev/null
+  ls "$ROOT"/backups/pre-v1.2.3-*.sql.gz.age >/dev/null
+}
+
+# #136: the pre-deploy dump is encrypted like the nightly one, never plaintext.
+@test "the pre-deploy dump goes through age, and nothing unencrypted is left" {
+  deployed v1.2.2
+  run main deploy v1.2.3
+  [ "$status" -eq 0 ]
+  grep -q -- "age -R $ROOT/backup.pub -o " "$CALLS"
+  head -1 "$ROOT"/backups/pre-v1.2.3-*.sql.gz.age | grep -q AGE-ENCRYPTED
+  ! ls "$ROOT"/backups/*.sql.gz 2>/dev/null
+  ! ls "$ROOT"/backups/*.part 2>/dev/null
+}
+
+@test "keeps only the newest 5 pre-deploy dumps" {
+  deployed v1.2.2
+  mkdir -p "$ROOT/backups"
+  for t in 01 02 03 04 05 06; do echo x > "$ROOT/backups/pre-v1.0.$t-202601${t}T000000Z.sql.gz.age"; done
+  run main deploy v1.2.3
+  [ "$status" -eq 0 ]
+  [ "$(ls "$ROOT"/backups/pre-*.sql.gz.age | wc -l | tr -d ' ')" -eq 5 ]
+  ls "$ROOT"/backups/pre-v1.2.3-*.sql.gz.age >/dev/null
+  ! ls "$ROOT"/backups/pre-v1.0.01-* 2>/dev/null
+}
+
+@test "without the backup key the deploy stops before pulling anything" {
+  deployed v1.2.2
+  rm "$ROOT/backup.pub"
+  run main deploy v1.2.3
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"backup.pub"* ]]
+  ! grep -q " pull" "$CALLS"
 }
 
 @test "success records the new version" {
@@ -193,6 +232,46 @@ line_of() { grep -n -- "$1" "$CALLS" | head -1 | cut -d: -f1; }
   HEALTH="unhealthy"
   run main status
   [ "$status" -ne 0 ]
+}
+
+# #136: a stopped nightly job shows up in every status check.
+@test "status names the newest nightly backup" {
+  deployed v1.2.3
+  VOLUMES_ROOT="$BATS_TEST_TMPDIR/Volumes"
+  mkdir -p "$VOLUMES_ROOT/VinylBackup/vinyltrack/daily"
+  echo "VINYLTRACK_BACKUP_DIR=$VOLUMES_ROOT/VinylBackup/vinyltrack" > "$ROOT/.env"
+  touch "$VOLUMES_ROOT/VinylBackup/vinyltrack/daily/vinyltrack-20261214T031700Z.sql.gz.age" \
+        "$VOLUMES_ROOT/VinylBackup/vinyltrack/daily/vinyltrack-20261215T031700Z.sql.gz.age"
+  mount() { echo "/dev/disk4s1 on $VOLUMES_ROOT/VinylBackup (apfs, local)"; }
+  run main status
+  [ "$status" -eq 0 ]
+  grep -qx "backup: newest vinyltrack-20261215T031700Z.sql.gz.age" <<< "$output"
+}
+
+@test "status says when the backup drive isn't mounted, without failing" {
+  deployed v1.2.3
+  VOLUMES_ROOT="$BATS_TEST_TMPDIR/Volumes"
+  echo "VINYLTRACK_BACKUP_DIR=$VOLUMES_ROOT/VinylBackup/vinyltrack" > "$ROOT/.env"
+  mount() { echo "/dev/disk1s1 on / (apfs, local)"; }
+  run main status
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"backup: drive not mounted"* ]]
+}
+
+@test "status says when the drive holds no backup yet" {
+  deployed v1.2.3
+  VOLUMES_ROOT="$BATS_TEST_TMPDIR/Volumes"
+  mkdir -p "$VOLUMES_ROOT/VinylBackup/vinyltrack"
+  echo "VINYLTRACK_BACKUP_DIR=$VOLUMES_ROOT/VinylBackup/vinyltrack" > "$ROOT/.env"
+  mount() { echo "/dev/disk4s1 on $VOLUMES_ROOT/VinylBackup (apfs, local)"; }
+  run main status
+  grep -qx "backup: newest none yet" <<< "$output"
+}
+
+@test "status says when no backup is configured" {
+  deployed v1.2.3
+  run main status
+  [[ "$output" == *"backup: not configured"* ]]
 }
 
 @test "status with nothing deployed says so" {

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Nightly encrypted database backup to the USB drive (#136). Installed to
+  /Library/LaunchDaemons/com.vinyltrack.backup.plist (root:wheel 644); runs
+  /usr/local/libexec/vinyltrack/backup.sh as _vinyltrack at 03:17 local time.
+  The script sets its own HOME and PATH. Runbook: docs/hosting-maintenance.md,
+  Backups.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.vinyltrack.backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/usr/local/libexec/vinyltrack/backup.sh</string>
+  </array>
+  <key>UserName</key>
+  <string>_vinyltrack</string>
+  <key>GroupName</key>
+  <string>_vinyltrack</string>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>17</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>/Library/Logs/com.vinyltrack.backup.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Library/Logs/com.vinyltrack.backup.err.log</string>
+</dict>
+</plist>

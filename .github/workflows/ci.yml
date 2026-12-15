@@ -274,7 +274,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # shellcheck ships on GitHub's Ubuntu images.
-      - run: shellcheck -s bash host/libexec/deploy-shell host/libexec/deploy.sh host/libexec/install-cloudflared.sh
+      # -x: backup.sh sources deploy.sh, which gets checked through it too.
+      - run: shellcheck -x -s bash host/libexec/deploy-shell host/libexec/deploy.sh host/libexec/install-cloudflared.sh host/libexec/backup.sh
       # Cloud-session hooks: cloud containers can't fetch shellcheck themselves.
       - run: shellcheck -s bash .claude/hooks/*.sh
       - run: shellcheck -s bash .github/scripts/*.sh

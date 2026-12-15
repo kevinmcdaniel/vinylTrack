@@ -52,7 +52,7 @@ Running it from the tag (`--ref`) matters: the `production` environment only acc
 **Rollback doesn't undo migrations.** Migrations are forward-only. Rolling back past one means restoring the dump `deploy.sh` took just before that release went out:
 
 ```bash
-ls /Users/_vinyltrack/backups/                 # pre-<tag>-<utc>.sql.gz, one per deploy
+ls /Users/_vinyltrack/backups/                 # pre-<tag>-<utc>.sql.gz.age, the last 5 deploys (encrypted, #136)
 ```
 
 **Status** of what's running, from your laptop:
@@ -75,7 +75,7 @@ Every third-party action in `.github/workflows/` is pinned to a commit SHA with 
 |---|---|
 | take `~/.deploy.lock` | "another deploy is running": nothing touched |
 | fetch `compose.prod.yml` from the tag's GitHub Release into `~/releases/<tag>/` | nothing touched |
-| `pg_dump` from the running release → `~/backups/pre-<tag>-<utc>.sql.gz` (skipped on the first deploy) | nothing touched |
+| `pg_dump` from the running release, encrypted to `~/backup.pub` → `~/backups/pre-<tag>-<utc>.sql.gz.age`, keeping the last 5 (skipped on the first deploy; no key → stops here) | nothing touched |
 | `pull` all images, `migrate` included | old release still running |
 | `run --rm migrate` (deploy only, not rollback) | old release still running; schema may be partly migrated, so restore the dump if so |
 | `up -d --remove-orphans` | check `status` |
@@ -94,12 +94,12 @@ Done once per server; redo the install step whenever `host/libexec/` changes.
 
 1. **Install the host scripts** (root-owned, read-only to everyone else). From the repo on your laptop:
    ```bash
-   scp host/libexec/deploy-shell host/libexec/deploy.sh vinyl.admin:
+   scp host/libexec/deploy-shell host/libexec/deploy.sh host/libexec/backup.sh vinyl.admin:
    ```
    On the server:
    ```bash
    sudo install -d -o root -g wheel -m 755 /usr/local/libexec/vinyltrack
-   sudo install -o root -g wheel -m 755 ~/deploy-shell ~/deploy.sh /usr/local/libexec/vinyltrack/ && rm ~/deploy-shell ~/deploy.sh
+   sudo install -o root -g wheel -m 755 ~/deploy-shell ~/deploy.sh ~/backup.sh /usr/local/libexec/vinyltrack/ && rm ~/deploy-shell ~/deploy.sh ~/backup.sh
    ```
 2. **The one sudoers rule**: `_vinyldeploy` may run `deploy.sh` as `_vinyltrack`, and nothing else.
    ```bash
