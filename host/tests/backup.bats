@@ -147,7 +147,8 @@ weekly() { ls "$DRIVE/vinyltrack/weekly" 2>/dev/null; }
 import plistlib, sys
 p = plistlib.load(open(sys.argv[1], 'rb'))
 assert p['Label'] == 'com.vinyltrack.backup', p['Label']
-assert p['ProgramArguments'] == ['/bin/bash', '/usr/local/libexec/vinyltrack/backup.sh'], p['ProgramArguments']
+# The launcher, not bash: Full Disk Access goes to it alone (#162).
+assert p['ProgramArguments'] == ['/usr/local/libexec/vinyltrack/vinyltrack-backup'], p['ProgramArguments']
 assert p['UserName'] == '_vinyltrack'
 # No GroupName: there is no _vinyltrack group (its primary group is staff), and
 # an unknown group makes launchd fail with EX_CONFIG before the script starts.
