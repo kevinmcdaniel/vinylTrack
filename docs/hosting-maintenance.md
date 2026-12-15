@@ -195,6 +195,7 @@ Both stream `pg_dump | gzip | age` out of the `db` container: no container mount
 - **Drive unplugged:** the job checks the drive is really mounted (macOS leaves an empty `/Volumes/<name>` folder behind), writes nothing, prunes nothing and exits non-zero. Plug it back in; the next night catches up.
 - **A failed night never deletes a good backup:** pruning only runs after a dump succeeds.
 - **`launchctl print system/com.vinyltrack.backup` shows `last exit code = 78: EX_CONFIG` and the logs are empty:** launchd couldn't start the job at all, so `backup.sh` never ran. That usually means a `UserName` or `GroupName` it can't resolve. The plist sets no `GroupName`, because `_vinyltrack` has no group of its own (#160). If running the script by hand as `_vinyltrack` works, look at the plist, not the script.
+- **The log says `operation not permitted` writing to the drive:** macOS privacy protection, not file permissions (an external volume with `Owners: Disabled` lets everyone write). `vinyltrack-backup` is missing from Full Disk Access, its switch is off, or it was rebuilt since it was granted (step 5).
 
 ### One-time setup
 
@@ -221,20 +222,30 @@ Do this **before** reinstalling the host scripts from #136: the new `deploy.sh` 
    echo 'VINYLTRACK_BACKUP_DIR=/Volumes/VinylBackup/vinyltrack' | sudo tee -a /Users/_vinyltrack/.env >/dev/null
    ```
 4. **The scripts:** reinstall `host/libexec/` ([hosting-deploy.md](hosting-deploy.md#one-time-setup) step 1, which now includes `backup.sh`).
-5. **The LaunchDaemon:**
+5. **The launcher and its disk access** (#162). macOS blocks background jobs from writing to a USB drive (`operation not permitted`) unless the program launchd starts holds Full Disk Access. That program is `vinyltrack-backup`, a few lines of C that run `backup.sh` as their child, so only it gets the access, not `/bin/bash`. Build it on the Mac (the compiler comes with Homebrew's Command Line Tools):
+   ```bash
+   # from the repo first: scp host/launcher/vinyltrack-backup.c vinyl.admin:
+   cc -Wall -Wextra -Werror -O2 -o vinyltrack-backup vinyltrack-backup.c
+   sudo install -o root -g wheel -m 755 vinyltrack-backup /usr/local/libexec/vinyltrack/ && rm vinyltrack-backup vinyltrack-backup.c
+   ```
+   Then **System Settings → Privacy & Security → Full Disk Access → +**, press **Cmd-Shift-G**, enter `/usr/local/libexec/vinyltrack/vinyltrack-backup`, add it and make sure its switch is on. Rebuilding the launcher changes the binary: remove the old entry and add it again.
+6. **The LaunchDaemon:**
    ```bash
    sudo install -o root -g wheel -m 644 com.vinyltrack.backup.plist /Library/LaunchDaemons/
    sudo touch /Library/Logs/com.vinyltrack.backup.{out,err}.log && sudo chown _vinyltrack /Library/Logs/com.vinyltrack.backup.{out,err}.log
    sudo launchctl bootstrap system /Library/LaunchDaemons/com.vinyltrack.backup.plist
    ```
    (`scp host/launchd/com.vinyltrack.backup.plist vinyl.admin:` from the repo first.)
-6. **Run it once now,** then check status shows it:
+   If the plist was already loaded, `sudo launchctl bootout system/com.vinyltrack.backup` first, so launchd reads the new one.
+7. **Run it once now,** then check status shows it:
    ```bash
    sudo launchctl kickstart -k system/com.vinyltrack.backup
+   sleep 30; cat /Library/Logs/com.vinyltrack.backup.out.log
+   sudo launchctl print system/com.vinyltrack.backup | grep -E 'runs|last exit'     # last exit code = 0
    sudo -u _vinyltrack -H /usr/local/libexec/vinyltrack/deploy.sh status | grep backup
    ```
-7. **Old plaintext dumps:** deploys before #136 left unencrypted `pre-*.sql.gz` files. Once the first nightly backup exists, delete them: `sudo rm /Users/_vinyltrack/backups/pre-*.sql.gz`.
-8. **Run the [restore drill](#restore-drill) once.**
+8. **Old plaintext dumps:** deploys before #136 left unencrypted `pre-*.sql.gz` files. Once the first nightly backup exists, delete them: `sudo rm /Users/_vinyltrack/backups/pre-*.sql.gz`.
+9. **Run the [restore drill](#restore-drill) once.**
 
 ### Restore drill
 
