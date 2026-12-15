@@ -101,7 +101,7 @@ backup_status() {
   volume="$(backup_volume "$dir")"
   if [ -z "$volume" ] || ! drive_mounted "$volume"; then echo "backup: drive not mounted ($dir)"; return; fi
   newest="$(find "$dir/daily" -maxdepth 1 -type f -name 'vinyltrack-*.sql.gz.age' 2>/dev/null | sort -r | head -1)"
-  echo "backup: newest ${newest:+$(basename "$newest")}${newest:-none yet}"
+  if [ -n "$newest" ]; then echo "backup: newest $(basename "$newest")"; else echo "backup: newest none yet"; fi
 }
 
 backup() {

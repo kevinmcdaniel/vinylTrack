@@ -245,7 +245,7 @@ line_of() { grep -n -- "$1" "$CALLS" | head -1 | cut -d: -f1; }
   mount() { echo "/dev/disk4s1 on $VOLUMES_ROOT/VinylBackup (apfs, local)"; }
   run main status
   [ "$status" -eq 0 ]
-  [[ "$output" == *"backup: newest vinyltrack-20261215T031700Z.sql.gz.age"* ]]
+  grep -qx "backup: newest vinyltrack-20261215T031700Z.sql.gz.age" <<< "$output"
 }
 
 @test "status says when the backup drive isn't mounted, without failing" {
@@ -256,6 +256,16 @@ line_of() { grep -n -- "$1" "$CALLS" | head -1 | cut -d: -f1; }
   run main status
   [ "$status" -eq 0 ]
   [[ "$output" == *"backup: drive not mounted"* ]]
+}
+
+@test "status says when the drive holds no backup yet" {
+  deployed v1.2.3
+  VOLUMES_ROOT="$BATS_TEST_TMPDIR/Volumes"
+  mkdir -p "$VOLUMES_ROOT/VinylBackup/vinyltrack"
+  echo "VINYLTRACK_BACKUP_DIR=$VOLUMES_ROOT/VinylBackup/vinyltrack" > "$ROOT/.env"
+  mount() { echo "/dev/disk4s1 on $VOLUMES_ROOT/VinylBackup (apfs, local)"; }
+  run main status
+  grep -qx "backup: newest none yet" <<< "$output"
 }
 
 @test "status says when no backup is configured" {
