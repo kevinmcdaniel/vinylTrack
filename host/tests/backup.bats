@@ -149,6 +149,9 @@ p = plistlib.load(open(sys.argv[1], 'rb'))
 assert p['Label'] == 'com.vinyltrack.backup', p['Label']
 assert p['ProgramArguments'] == ['/bin/bash', '/usr/local/libexec/vinyltrack/backup.sh'], p['ProgramArguments']
 assert p['UserName'] == '_vinyltrack'
+# No GroupName: there is no _vinyltrack group (its primary group is staff), and
+# an unknown group makes launchd fail with EX_CONFIG before the script starts.
+assert 'GroupName' not in p, 'GroupName must be unset (launchd uses the user\'s primary group)'
 assert set(p['StartCalendarInterval']) == {'Hour', 'Minute'}, p['StartCalendarInterval']
 assert not p.get('RunAtLoad') and not p.get('KeepAlive'), 'a one-shot nightly job'
 PY

@@ -4,8 +4,9 @@
   Nightly encrypted database backup to the USB drive (#136). Installed to
   /Library/LaunchDaemons/com.vinyltrack.backup.plist (root:wheel 644); runs
   /usr/local/libexec/vinyltrack/backup.sh as _vinyltrack at 03:17 local time.
-  The script sets its own HOME and PATH. Runbook: docs/hosting-maintenance.md,
-  Backups.
+  The script sets its own HOME and PATH. No GroupName: _vinyltrack has no group
+  of its own (its primary group is staff), and an unknown group makes launchd
+  fail with EX_CONFIG (#160). Runbook: docs/hosting-maintenance.md, Backups.
 -->
 <plist version="1.0">
 <dict>
@@ -17,8 +18,6 @@
     <string>/usr/local/libexec/vinyltrack/backup.sh</string>
   </array>
   <key>UserName</key>
-  <string>_vinyltrack</string>
-  <key>GroupName</key>
   <string>_vinyltrack</string>
   <key>StartCalendarInterval</key>
   <dict>
