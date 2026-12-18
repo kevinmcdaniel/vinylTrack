@@ -102,7 +102,10 @@ const ALBUM_TEXT = ['format', 'genre'] as const;
 export async function addCopy(formData: FormData) {
   const collectionId = field(formData, 'collectionId');
   const isNew = field(formData, 'albumMode') === 'new';
-  const back = (code: string) => `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}`;
+  // A new album filled in from MusicBrainz (#16) reopens filled in, so a refusal doesn't lose the lookup.
+  const mbid = isNew ? field(formData, 'musicbrainzReleaseId') : '';
+  const back = (code: string) =>
+    `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}${mbid ? `&mbid=${enc(mbid)}` : ''}`;
   let album: Record<string, unknown> | undefined;
   if (isNew) {
     const title = field(formData, 'albumTitle');
@@ -114,6 +117,8 @@ export async function addCopy(formData: FormData) {
     if (field(formData, 'albumNotes')) album.notes = field(formData, 'albumNotes');
     // Two separate fields (#164), each sent only when filled in.
     for (const name of ['labelId', 'catalogNumber']) if (field(formData, name)) album[name] = field(formData, name);
+    // Filled in from a MusicBrainz release on the lookup (#16); hidden fields, sent only when there.
+    for (const name of ['musicbrainzReleaseId', 'barcode', 'coverImageUrl']) if (field(formData, name)) album[name] = field(formData, name);
     album.artistIds = formData.getAll('artistIds').filter((v): v is string => typeof v === 'string' && v !== '');
   } else if (!field(formData, 'albumId')) {
     redirect(back('pick-album'));

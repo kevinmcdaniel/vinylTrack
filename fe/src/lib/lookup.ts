@@ -11,17 +11,20 @@ type Params = Record<string, string | string[] | undefined>;
 
 const one = (value: string | string[] | undefined) => (typeof value === 'string' ? value.trim() : '');
 
+/** The search form's values straight from the URL: a collection's lookup (add-copy) has no album to start from. */
+export function lookupQueryFrom(params: Params): LookupQuery {
+  return {
+    labelId: one(params.labelId), catalogNumber: one(params.catalogNumber), barcode: one(params.barcode),
+    artist: one(params.artist), title: one(params.title),
+  };
+}
+
 /**
  * The search form's values: the album's own until the form has been sent
  * (`searched=1`), then exactly what was sent, so clearing a field sticks.
  */
 export function lookupQuery(album: Album, params: Params): LookupQuery {
-  if (one(params.searched) === '1') {
-    return {
-      labelId: one(params.labelId), catalogNumber: one(params.catalogNumber), barcode: one(params.barcode),
-      artist: one(params.artist), title: one(params.title),
-    };
-  }
+  if (one(params.searched) === '1') return lookupQueryFrom(params);
   return {
     labelId: album.labelId ?? '',
     catalogNumber: album.catalogNumber ?? '',

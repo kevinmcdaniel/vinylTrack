@@ -19,8 +19,17 @@ const me = { id: 'u-1', email: 'kevin@example.com', name: 'Kevin', avatar: null,
 const collection = { id: 'c1', name: 'Vinyl', kind: 'physical', albumCount: 3 };
 const owners = [{ id: 'o-2', name: 'Alex', userId: 'u-2' }, { id: 'o-1', name: 'Kevin', userId: 'u-1' }];
 const locations = [{ id: 'l-0', name: 'Basement', kind: 'physical', collectionId: 'c1', parentLocationId: null, parent: null }];
+const MB = '68cf83c9-3f68-4af2-9edd-37f22d5da600';
+const release = {
+  musicbrainzReleaseId: MB, title: 'Moanin’', artistCredit: 'Art Blakey and The Jazz Messengers',
+  year: 1958, format: 'LP', genre: 'Jazz', barcode: '0777', catalogNumber: 'BLP 4003',
+  label: { name: 'Columbia', match: { id: 'l-col', name: 'Columbia' } },
+  artists: [{ name: 'Miles Davis', creditedAs: 'Miles Davis', musicbrainzId: 'mb-m', match: { id: 'ar-1', name: 'Miles Davis' } }],
+  coverImageUrl: `https://coverartarchive.org/release/${MB}/front-500`,
+};
 const albums = [{ id: 'a-1', title: 'Kind of Blue', year: 1959, artists: [{ id: 'ar-1', name: 'Miles Davis' }] }];
 
+let releaseReply = () => reply(200, release);
 const signedIn = () => {
   auth.mockResolvedValue({ user: { id: 'u-1' } });
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -33,6 +42,7 @@ const signedIn = () => {
     if (url.pathname.endsWith('/label')) return reply(200, [{ id: 'l-col', name: 'Columbia', abbreviations: [] }]);
     if (url.pathname.endsWith('/location') && url.searchParams.get('collectionId') === 'c1') return reply(200, locations);
     if (url.pathname.endsWith('/album') && url.searchParams.get('collectionId') === 'c1') return reply(200, albums);
+    if (url.pathname.endsWith(`/lookup/musicbrainz/release/${MB}`)) return releaseReply();
     return reply(404);
   });
 };
@@ -98,5 +108,50 @@ describe('/collection/[id]/copy/new', () => {
   it('404s for a collection you cannot see', async () => {
     signedIn();
     await expect(html('nope')).rejects.toThrow('NOT_FOUND');
+  });
+});
+
+// #16: New album filled in from a release picked on this collection's lookup.
+describe('/collection/[id]/copy/new?mbid=', () => {
+  beforeEach(() => { stubAppEnv(); releaseReply = () => reply(200, release); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('opens New album filled in from the release', async () => {
+    signedIn();
+    const out = await html('c1', { mode: 'new', mbid: MB });
+    expect(out).toContain('name="albumTitle" value="Moanin’"');
+    expect(out).toContain(`name="musicbrainzReleaseId" value="${MB}"`);
+    expect(out).toContain('name="catalogNumber" value="BLP 4003"');
+    expect(out).toMatch(/<input type="checkbox" name="artistIds" checked="" value="ar-1"\/>/);
+    expect(out).toContain('Filled in from MusicBrainz');
+  });
+
+  it('names a self-titled release once', async () => {
+    releaseReply = () => reply(200, { ...release, title: release.artistCredit });
+    signedIn();
+    const out = await html('c1', { mode: 'new', mbid: MB });
+    expect(out).toContain('Filled in from MusicBrainz: Art Blakey and The Jazz Messengers.');
+  });
+
+  it('links New album to this collection’s lookup', async () => {
+    signedIn();
+    expect(await html('c1', { mode: 'new' })).toContain('href="/collection/c1/lookup"');
+  });
+
+  it.each([
+    ['MusicBrainz has no such release', () => reply(404), /couldn’t find that release/],
+    ['MusicBrainz is busy', () => reply(503), /MusicBrainz is busy/],
+  ])('opens an empty New album, saying so, when %s', async (_label, answer, message) => {
+    releaseReply = answer;
+    signedIn();
+    const out = await html('c1', { mode: 'new', mbid: MB });
+    expect(out).toMatch(message);
+    expect(out).not.toContain('name="musicbrainzReleaseId"');
+  });
+
+  it('ignores an mbid that is not a MusicBrainz id, without calling out', async () => {
+    const fetch = signedIn();
+    await html('c1', { mode: 'new', mbid: 'nope' });
+    expect(fetch.mock.calls.some(([u]) => String(u).includes('/lookup/'))).toBe(false);
   });
 });

@@ -57,4 +57,6 @@ Instead of typing everything in, open the album's **Edit** page and tap **Look u
 
 Pick the pressing you have from the list. The next screen shows each thing MusicBrainz has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. Tap **Use ticked fields** and nothing else changes.
 
+Adding a copy of an album that isn't in the collection yet? Pick **New album** on **Add copy**, then tap **Look up on MusicBrainz** before filling in anything else: the form starts over when you come back. Search by catalog number, barcode, or artist and title, and pick the pressing you have. The next screen shows what MusicBrainz has; a label or artist we don't have yet starts ticked, so it's added for you. Tap **Use this release** and you're back on **Add copy** with the album filled in. Change anything you like, fill in where the copy lives and whose it is, and tap **Add copy**.
+
 An album you don't have yet goes on the [want list](want-list.md) instead.

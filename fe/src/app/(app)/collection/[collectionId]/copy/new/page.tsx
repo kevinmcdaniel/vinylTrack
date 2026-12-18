@@ -5,8 +5,8 @@ import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
 import { requireActiveUser } from '@/lib/session';
 import { storeOptions } from '@/lib/stores';
-import type { Artist, Collection, Label, Location, OwnerRow, Source } from '@/lib/types';
-import AlbumChoice from '@/ui/AlbumChoice';
+import type { Artist, Collection, Label, Location, LookupRelease, OwnerRow, Source } from '@/lib/types';
+import AlbumChoice, { type AlbumPrefill } from '@/ui/AlbumChoice';
 import CopyForm from '@/ui/CopyForm';
 import { createArtist, createLabelInline } from '../../../../album/actions';
 import { addCopy, createLocationInline, createOwnerInline, createStoreInline, findAlbumMatches, searchAlbums } from '../../../../copy/actions';
@@ -27,6 +27,34 @@ type Props = {
 };
 
 const one = (v: string | string[] | undefined) => (typeof v === 'string' ? v : undefined);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The release picked on this collection's lookup (#16), read again so the URL
+ * carries only its id. The label and artists the confirm screen added are
+ * matched by now; any left unmatched are simply not picked. A release
+ * MusicBrainz no longer has, or MusicBrainz busy, opens an empty New album.
+ */
+async function readPrefill(mbid: string | undefined): Promise<{ prefill?: AlbumPrefill; problem?: string }> {
+  if (!mbid || !UUID.test(mbid)) return {};
+  let release: LookupRelease;
+  try {
+    release = await apiGet<LookupRelease>(`/lookup/musicbrainz/release/${encodeURIComponent(mbid)}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.notFound) return { problem: 'MusicBrainz couldn’t find that release any more. Fill in the album by hand, or look it up again.' };
+    if (e instanceof ApiError && e.status === 503) return { problem: 'MusicBrainz is busy right now, so nothing was filled in. Try the lookup again in a moment.' };
+    throw e;
+  }
+  return {
+    prefill: {
+      title: release.title, format: release.format, year: release.year, genre: release.genre,
+      artistIds: release.artists.flatMap((a) => (a.match ? [a.match.id] : [])),
+      labelId: release.label?.match?.id ?? null, catalogNumber: release.catalogNumber,
+      musicbrainzReleaseId: release.musicbrainzReleaseId, barcode: release.barcode, coverImageUrl: release.coverImageUrl,
+      credit: release.title === release.artistCredit ? release.title : `${release.title} · ${release.artistCredit}`,
+    },
+  };
+}
 
 /**
  * Add a copy to a collection (#123), with an album already there or a new
@@ -43,13 +71,14 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
     if (e instanceof ApiError && e.notFound) notFound();
     throw e;
   }
-  const [locations, owners, stores, artists, labels, results] = await Promise.all([
+  const [locations, owners, stores, artists, labels, results, { prefill, problem }] = await Promise.all([
     apiGet<Location[]>('/location', { collectionId: collection.id }),
     apiGet<OwnerRow[]>('/owner'),
     apiGet<Source[]>('/source'),
     apiGet<Artist[]>('/artist'),
     apiGet<Label[]>('/label'),
     q ? searchAlbums(collection.id, q) : Promise.resolve([]),
+    readPrefill(one(query.mbid)),
   ]);
   const kind = collection.kind === 'digital' ? 'digital' : 'physical';
   return (
@@ -58,6 +87,7 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
         <Link href={`/collection/${encodeURIComponent(collection.id)}`} className="text-sm text-primary underline">← {collection.name}</Link>
         <h1 className="mt-2 font-display text-lg font-semibold">Add a copy to {collection.name}</h1>
       </div>
+      {problem && <p role="alert" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-text">{problem}</p>}
       {/* The album search without JS: its fields sit inside the form below, tied here by form="album-search". */}
       <form id="album-search" method="get" />
       <CopyForm
@@ -77,7 +107,7 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
       >
         <AlbumChoice
           collectionName={collection.name}
-          mode={one(query.mode) === 'new' ? 'new' : 'existing'}
+          mode={one(query.mode) === 'new' || prefill ? 'new' : 'existing'}
           query={q}
           results={results}
           artists={artists}
@@ -86,6 +116,8 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
           createLabel={createLabelInline}
           searchAlbums={searchAlbums.bind(null, collection.id)}
           findMatches={findAlbumMatches.bind(null, collection.id)}
+          prefill={prefill}
+          lookupHref={`/collection/${encodeURIComponent(collection.id)}/lookup`}
         />
       </CopyForm>
     </section>

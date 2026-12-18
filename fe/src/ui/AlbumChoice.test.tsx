@@ -105,4 +105,38 @@ describe('AlbumChoice', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Catalog number' }), 'CS 9914');
     expect(screen.getByRole('radio', { name: /Columbia/ })).toBeChecked();
   });
+
+  // #16: add-copy's New album, filled in from a MusicBrainz release.
+  const prefill = {
+    title: 'Kind of Blue', format: 'LP', year: 1959, genre: 'Jazz', artistIds: ['ar-1'], labelId: 'l-col', catalogNumber: 'CS 8163',
+    musicbrainzReleaseId: '68cf83c9-3f68-4af2-9edd-37f22d5da600', barcode: '0777', coverImageUrl: 'https://coverartarchive.org/release/x/front-500',
+    credit: 'Miles Davis',
+  };
+
+  it('fills in a new album from a lookup, carrying the release id, barcode and cover', () => {
+    renderIt({ mode: 'new', prefill });
+    const fields = new FormData(document.querySelector('form')!);
+    expect(fields.get('albumTitle')).toBe('Kind of Blue');
+    expect(fields.get('format')).toBe('LP');
+    expect(fields.get('year')).toBe('1959');
+    expect(fields.get('genre')).toBe('Jazz');
+    expect(fields.getAll('artistIds')).toEqual(['ar-1']);
+    expect(fields.get('labelId')).toBe('l-col');
+    expect(fields.get('catalogNumber')).toBe('CS 8163');
+    expect(fields.get('musicbrainzReleaseId')).toBe(prefill.musicbrainzReleaseId);
+    expect(fields.get('barcode')).toBe('0777');
+    expect(fields.get('coverImageUrl')).toBe(prefill.coverImageUrl);
+    expect(screen.getByText(/Filled in from MusicBrainz/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Cover of Kind of Blue' })).toHaveAttribute('src', prefill.coverImageUrl);
+  });
+
+  it('checks a prefilled album against the collection straight away', async () => {
+    const { findMatches } = renderIt({ mode: 'new', prefill });
+    await waitFor(() => expect(findMatches).toHaveBeenCalledWith('Kind of Blue', ['ar-1']));
+  });
+
+  it('links a new album to looking it up on MusicBrainz', () => {
+    renderIt({ mode: 'new', lookupHref: '/collection/c1/lookup' });
+    expect(screen.getByRole('link', { name: 'Look up on MusicBrainz' })).toHaveAttribute('href', '/collection/c1/lookup');
+  });
 });
