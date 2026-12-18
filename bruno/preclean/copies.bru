@@ -1,0 +1,53 @@
+meta {
+  name: copies
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/copy
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{adminEmail}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  const base = bru.getEnvVar("baseUrl");
+  const headers = { "x-user-email": bru.getEnvVar("adminEmail") };
+  const isBruno = (s) => typeof s === "string" && /^\s*_bruno_/i.test(s);
+  const failed = [];
+  let removed = 0;
+  async function call(method, path, what, data) {
+    let status;
+    await bru.sendRequest({ method, url: base + path, headers, data }, (err, r) => {
+      status = err ? err.status : r.status;
+    });
+    if (status === 200) removed++;
+    else failed.push(what + " -> " + status);
+  }
+  for (const c of res.body.data) {
+    const names = [c.album && c.album.title, c.location && c.location.name, c.owner && c.owner.name, c.source && c.source.name];
+    if (names.some(isBruno)) {
+      await call("DELETE", "/api/copy/" + c.id, "copy " + c.id);
+    }
+  }
+  bru.setVar("precleanFailed", JSON.stringify(failed));
+  if (removed) console.log("preclean: " + removed + " leftover(s) removed");
+}
+
+tests {
+  test("removes every leftover it finds", function() {
+    expect(JSON.parse(bru.getVar("precleanFailed"))).to.eql([]);
+  });
+}
+
+docs {
+  A copy has no name of its own: it is a leftover when its album, location, owner or store is. The admin list carries all four.
+}

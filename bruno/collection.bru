@@ -47,13 +47,16 @@ docs {
   `npm run test:api` passes `--bail`, so the run stops at the first failure
   rather than cascading: a missing id in one response otherwise leaves a
   runtime var unresolved and fails every request after it, burying the real
-  cause. The trade-off is that a bailed run skips `cleanup`, leaving `_BRUNO_`
-  rows behind — re-seed to recover.
+  cause. A bailed run skips `cleanup` and leaves `_BRUNO_` rows behind; the
+  `preclean` folder removes them at the start of the next run (#172), so no
+  re-seed is needed. Name anything a request creates `_BRUNO_ …` so preclean
+  can find it.
 
   ## Ordering
 
   Requests run in `seq` order and chain ids through runtime vars, so the
-  folders are ordered by dependency: collection -> artist -> location ->
-  album -> copy -> want -> user -> admin -> auth -> cleanup. The `cleanup` folder removes everything
+  folders are ordered by dependency: health -> preclean -> collection ->
+  artist -> owner -> location -> source -> label -> album -> copy -> want ->
+  user -> admin -> auth -> cleanup. The `cleanup` folder removes everything
   the run created, so repeated runs stay idempotent.
 }
