@@ -30,6 +30,8 @@ export default async function AlbumPage({ params, searchParams }: Props) {
   const found = album.copies.find((c) => c.id === query.found);
   // After Add copy from the collection page (#123): `?added=<copy id>`, the same rule.
   const added = album.copies.find((c) => c.id === query.added);
+  // After a confirmed MusicBrainz lookup (#16).
+  const lookedUp = query['looked-up'] === '1';
 
   return (
     <div className="flex flex-col gap-5">
@@ -41,6 +43,11 @@ export default async function AlbumPage({ params, searchParams }: Props) {
       {added && (
         <p role="status" className="rounded-lg bg-success-bg px-3 py-2 text-sm text-accent-green">
           Added {added.owner.name}’s copy: {locationPath(added.location)}.
+        </p>
+      )}
+      {lookedUp && (
+        <p role="status" className="rounded-lg bg-success-bg px-3 py-2 text-sm text-accent-green">
+          Updated from MusicBrainz.
         </p>
       )}
       <div>

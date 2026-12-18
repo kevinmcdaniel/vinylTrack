@@ -54,10 +54,13 @@ export const parsePrice = (value: unknown): string | null | undefined => {
 // Picked field by field and type-checked: a request object spread into
 // Prisma `data` could choose the collection or write relations
 // (`copies: { connect }`). Anything not listed here is a 406.
-const ALBUM_FIELDS = ['title', 'format', 'year', 'genre', 'notes', 'coverImageUrl', 'artistIds', 'labelId', 'catalogNumber'] as const;
+const ALBUM_FIELDS = [
+  'title', 'format', 'year', 'genre', 'notes', 'coverImageUrl', 'artistIds', 'labelId', 'catalogNumber',
+  'musicbrainzReleaseId', 'barcode',
+] as const;
 export type AlbumFields = {
   title: string; format?: string; year?: number | null; genre?: string; notes?: string; coverImageUrl?: string; artistIds?: string[];
-  labelId?: string | null; catalogNumber?: string | null;
+  labelId?: string | null; catalogNumber?: string | null; musicbrainzReleaseId?: string | null; barcode?: string | null;
 };
 
 // album.catalogNumber (#164): kept as typed, trimmed; blank clears it. Never
@@ -68,10 +71,30 @@ export const parseCatalogNumber = (value: unknown, field = 'catalogNumber'): str
   return value.trim() || null;
 };
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// album.musicbrainzReleaseId (#16): a MusicBrainz release MBID, stored lowercase.
+export const parseMusicbrainzId = (value: unknown, field = 'musicbrainzReleaseId'): string | null | undefined => {
+  if (isUnset(value)) return value;
+  const id = typeof value === 'string' ? value.trim().toLowerCase() : null;
+  if (id === '') return null;
+  if (id === null || !UUID.test(id)) throw new ValidationError(`${field} must be a MusicBrainz id (a uuid).`);
+  return id;
+};
+
+// album.barcode (#16, #17): kept as printed, trimmed; blank clears it. Text,
+// never a number, which would drop a UPC's leading zero.
+export const parseBarcode = (value: unknown, field = 'barcode'): string | null | undefined => {
+  if (isUnset(value)) return value;
+  if (typeof value !== 'string') throw new ValidationError(`${field} must be text.`);
+  return value.trim() || null;
+};
+
 export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ValidationError(`${field} must be an object.`);
   assertOnlyFields(value, ALBUM_FIELDS, (m) => new ValidationError(`${field}: ${m}`));
-  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber } = value as Record<string, unknown>;
+  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode } =
+    value as Record<string, unknown>;
   if (artistIds !== undefined && !(Array.isArray(artistIds) && artistIds.every((id) => typeof id === 'string'))) {
     throw new ValidationError(`${field}.artistIds must be a list of ids.`);
   }
@@ -92,6 +115,8 @@ export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields =
     // Whether the label exists is checked where the album is written.
     labelId: text(labelId, 'labelId'),
     catalogNumber: parseCatalogNumber(catalogNumber, `${field}.catalogNumber`),
+    musicbrainzReleaseId: parseMusicbrainzId(musicbrainzReleaseId, `${field}.musicbrainzReleaseId`),
+    barcode: parseBarcode(barcode, `${field}.barcode`),
   };
 };
 

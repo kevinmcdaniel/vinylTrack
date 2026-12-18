@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ValidationError, ConflictError, NotFoundError } from '../common/errorHandler.js';
 import { routeParam } from '../common/utils.js';
-import { parseCatalogNumber, parseYear } from '../common/fields.js';
+import { parseBarcode, parseCatalogNumber, parseMusicbrainzId, parseYear } from '../common/fields.js';
 import { accessibleCollectionIds } from '../common/policy.js';
 import {
   listAlbumsService,
@@ -67,12 +67,13 @@ export const getAlbum = async (req: Request, res: Response, next: NextFunction) 
 
 export const createAlbum = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { collectionId, title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber } = req.body;
+    const { collectionId, title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode } = req.body;
     if (!collectionId) throw new ValidationError('collectionId is required.');
     if (!title) throw new ValidationError('title is required.');
     const record = await createAlbumService({
       collectionId, title, format, year: parseYear(year), genre, notes, coverImageUrl, artistIds,
       labelId, catalogNumber: parseCatalogNumber(catalogNumber),
+      musicbrainzReleaseId: parseMusicbrainzId(musicbrainzReleaseId), barcode: parseBarcode(barcode),
     });
     res.status(201).json({ message: 'Album created', data: record, status: 201 });
   } catch (error) {
@@ -86,10 +87,11 @@ export const updateAlbum = async (req: Request, res: Response, next: NextFunctio
     const id = routeParam(req.params.id);
     const existing = await getAlbumService(id);
     if (!existing) throw new NotFoundError(`Album id:${id} not found.`);
-    const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber } = req.body;
+    const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode } = req.body;
     const record = await updateAlbumService(id, {
       title, format, year: parseYear(year), genre, notes, coverImageUrl, artistIds,
       labelId, catalogNumber: parseCatalogNumber(catalogNumber),
+      musicbrainzReleaseId: parseMusicbrainzId(musicbrainzReleaseId), barcode: parseBarcode(barcode),
     });
     res.json({ message: 'Album updated', data: record, status: 200 });
   } catch (error) {

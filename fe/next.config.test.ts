@@ -51,7 +51,9 @@ describe('next.config', () => {
     expect(csp.get('script-src')).toEqual(["'self'", "'unsafe-inline'", 'https://challenges.cloudflare.com']);
     expect(csp.get('style-src')).toEqual(["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com']);
     expect(csp.get('font-src')).toEqual(["'self'", 'https://fonts.gstatic.com']);
-    expect(csp.get('img-src')).toEqual(["'self'", 'data:']);
+    // Cover Art Archive thumbnails (#16): it redirects to archive.org, then to a
+    // storage host like dn711306.ca.archive.org.
+    expect(csp.get('img-src')).toEqual(["'self'", 'data:', 'https://coverartarchive.org', 'https://archive.org', 'https://*.archive.org']);
     expect(csp.get('connect-src')).toEqual(["'self'", 'https://challenges.cloudflare.com']);
     expect(csp.get('frame-src')).toEqual(['https://challenges.cloudflare.com']);
     for (const d of ['frame-ancestors', 'base-uri', 'form-action', 'object-src']) expect(csp.has(d)).toBe(true);

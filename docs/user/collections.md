@@ -51,4 +51,10 @@ If the label isn't in the list, type its name in **Find or add a label**, tap **
 
 The whole family shares one list of labels. To see it, fix a label's name, or add or remove the abbreviations its catalog numbers start with (Columbia used both CL and CS), tap your name at the top right, then **Labels**. Only a family admin can delete a label, and only when no album is on it.
 
+### Look it up on MusicBrainz
+
+Instead of typing everything in, open the album's **Edit** page and tap **Look up on MusicBrainz**. It searches with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
+
+Pick the pressing you have from the list. The next screen shows each thing MusicBrainz has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. Tap **Use ticked fields** and nothing else changes.
+
 An album you don't have yet goes on the [want list](want-list.md) instead.

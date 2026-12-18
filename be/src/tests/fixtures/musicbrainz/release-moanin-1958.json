@@ -1,0 +1,65 @@
+{
+  "id": "68cf83c9-3f68-4af2-9edd-37f22d5da600",
+  "title": "Art Blakey and The Jazz Messengers",
+  "status": "Official",
+  "date": "1958",
+  "country": "US",
+  "barcode": null,
+  "media": [
+    {
+      "id": "71714527-6ed4-34ef-8b90-7c5932c0eb66",
+      "format-id": "3e9080b0-5e6c-34ab-bd15-f526b6306a64",
+      "track-count": 6,
+      "position": 1,
+      "format": "12\" Vinyl",
+      "title": ""
+    }
+  ],
+  "cover-art-archive": {
+    "front": true,
+    "count": 1,
+    "darkened": false,
+    "back": false,
+    "artwork": true
+  },
+  "label-info": [
+    {
+      "catalog-number": "BLP 4003",
+      "label": {
+        "id": "713c4a95-6616-442b-9cf6-14e1ddfd5946",
+        "name": "Blue Note"
+      }
+    }
+  ],
+  "artist-credit": [
+    {
+      "name": "Art Blakey and The Jazz Messengers",
+      "joinphrase": "",
+      "artist": {
+        "id": "209ddf15-ee0a-41a1-a1f5-6f4c0409d2ee",
+        "name": "Art Blakey & The Jazz Messengers",
+        "sort-name": "Blakey, Art & The Jazz Messengers",
+        "type": "Group"
+      }
+    }
+  ],
+  "release-group": {
+    "id": "e809b0f3-5683-3248-b39a-e7ee8e86d2d9",
+    "title": "Moanin’",
+    "primary-type": "Album",
+    "genres": [
+      {
+        "id": "8c083468-2dce-4a31-ae77-433af3deafd3",
+        "disambiguation": "",
+        "name": "hard bop",
+        "count": 6
+      },
+      {
+        "id": "a715278f-1580-409f-8078-4ffbc800e08b",
+        "disambiguation": "",
+        "count": 8,
+        "name": "jazz"
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+meta {
+  name: search (unknown identity)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/lookup/musicbrainz/search?title=Moanin
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{unknownEmail}}
+}
+
+assert {
+  res.status: eq 401
+  res.body.status: eq 401
+  res.body.data: isNull
+}

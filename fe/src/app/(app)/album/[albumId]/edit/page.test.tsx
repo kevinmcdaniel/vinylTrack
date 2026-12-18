@@ -54,6 +54,11 @@ describe('/album/[id]/edit', () => {
     expect(out).toMatch(/<input type="checkbox" name="artistIds" value="ar-2"\/>/);
   });
 
+  it('links to looking the album up on MusicBrainz (#16)', async () => {
+    signedIn();
+    expect(await html()).toMatch(/<a[^>]*href="\/album\/a-1\/lookup"[^>]*>Look up on MusicBrainz<\/a>/);
+  });
+
   it('keeps delete behind its own disclosure', async () => {
     signedIn();
     expect(await html()).toMatch(/<details[^>]*><summary[^>]*>Delete album<\/summary>/);

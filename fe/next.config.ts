@@ -14,7 +14,9 @@ const POLICY: Record<string, string[]> = {
   // The root layout's theme <style> and React's injected styles.
   "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
   "font-src": ["'self'", "https://fonts.gstatic.com"],
-  "img-src": ["'self'", "data:"],
+  // Cover art from the Cover Art Archive (#16), which redirects to archive.org
+  // and then to one of its storage hosts (dn711306.ca.archive.org).
+  "img-src": ["'self'", "data:", "https://coverartarchive.org", "https://archive.org", "https://*.archive.org"],
   "connect-src": ["'self'", TURNSTILE],
   "frame-src": [TURNSTILE],
 };

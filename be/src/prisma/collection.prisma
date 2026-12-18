@@ -78,6 +78,11 @@ model album {
   // catalogKey(catalogNumber): lowercased, spaces and dashes dropped, so
   // `cs9914` finds `CS 9914`. Written by the service, never by a client.
   catalogNumberKey String?
+  // The MusicBrainz release a confirmed lookup matched (#16), so a refresh is
+  // one lookup, not a search. Not unique: the same pressing can be in two
+  // collections. Barcode is kept as printed (#17 scans it).
+  musicbrainzReleaseId String?
+  barcode          String?
   artists       album_artist[]
   copies        copy[]
   wantItems     want_item[]
@@ -85,6 +90,7 @@ model album {
   @@index([title])
   @@index([labelId])
   @@index([catalogNumberKey])
+  @@index([musicbrainzReleaseId])
 }
 
 model album_artist {

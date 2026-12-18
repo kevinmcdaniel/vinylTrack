@@ -1,0 +1,111 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { stubAppEnv } from '@/tests/env';
+
+// The MusicBrainz search for one album (#16): a plain GET form, prefilled from
+// the album, and its candidates as links to the confirm screen.
+
+const auth = vi.fn();
+vi.mock('@/auth', () => ({ auth: () => auth() }));
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn((url: string) => { throw new Error(`REDIRECT ${url}`); }),
+  notFound: vi.fn(() => { throw new Error('NOT_FOUND'); }),
+}));
+
+const { default: LookupPage } = await import('./page');
+
+const MB = '68cf83c9-3f68-4af2-9edd-37f22d5da600';
+const reply = (status: number, data: unknown = null) =>
+  new Response(JSON.stringify({ data, status }), { status, headers: { 'content-type': 'application/json' } });
+const me = { id: 'u-1', email: 'kevin@example.com', name: 'Kevin', avatar: null, status: 'active', isAdmin: false };
+const album = {
+  id: 'a-1', collectionId: 'c1', title: 'Moanin', format: 'LP', year: null, genre: null, notes: null, coverImageUrl: null,
+  artists: [{ id: 'ar-1', name: 'Art Blakey', sortName: null, notes: null }],
+  collection: { id: 'c1', name: 'Vinyl', kind: 'physical' }, copies: [],
+  labelId: 'l-bn', label: { id: 'l-bn', name: 'Blue Note' }, catalogNumber: 'BLP 4003', musicbrainzReleaseId: null, barcode: null,
+};
+const labels = [{ id: 'l-bn', name: 'Blue Note', abbreviations: [] }, { id: 'l-col', name: 'Columbia', abbreviations: [] }];
+const candidate = {
+  musicbrainzReleaseId: MB, title: 'Art Blakey and The Jazz Messengers', artistCredit: 'Art Blakey and The Jazz Messengers',
+  date: '1958', country: 'US', format: '12" Vinyl', labels: [{ name: 'Blue Note', catalogNumber: 'BLP 4003' }],
+  barcode: null, trackCount: 6, coverThumbUrl: `https://coverartarchive.org/release/${MB}/front-250`,
+};
+
+let searchUrl: URL | undefined;
+const signedIn = (search: () => Response = () => reply(200, { searchedBy: 'catalog-number', candidates: [candidate] })) => {
+  searchUrl = undefined;
+  auth.mockResolvedValue({ user: { id: 'u-1' } });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/auth/me')) return reply(200, me);
+    if (url.pathname.endsWith('/album/a-1')) return reply(200, album);
+    if (url.pathname.endsWith('/label')) return reply(200, labels);
+    if (url.pathname.endsWith('/lookup/musicbrainz/search')) { searchUrl = url; return search(); }
+    return reply(404);
+  });
+};
+const html = async (query: Record<string, string> = {}) => renderToStaticMarkup(await LookupPage({
+  params: Promise.resolve({ albumId: 'a-1' }),
+  searchParams: Promise.resolve(query),
+}));
+
+describe('/album/[id]/lookup', () => {
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('searches with the album’s own label, catalog number, artist and title on first open', async () => {
+    signedIn();
+    const out = await html();
+    expect(Object.fromEntries(searchUrl!.searchParams)).toEqual({
+      labelId: 'l-bn', catalogNumber: 'BLP 4003', artist: 'Art Blakey', title: 'Moanin',
+    });
+    expect(out).toMatch(/<form[^>]* method="get"/);
+    expect(out).toContain('name="searched" value="1"');
+    expect(out).toContain('name="catalogNumber" value="BLP 4003"');
+    expect(out).toMatch(/<option value="l-bn" selected="">Blue Note<\/option>/);
+  });
+
+  it('lists each candidate as a link to its confirm screen, with its pressing details', async () => {
+    signedIn();
+    const out = await html();
+    expect(out).toContain(`href="/album/a-1/lookup/${MB}"`);
+    expect(out).toContain('Art Blakey and The Jazz Messengers');
+    expect(out).toContain('1958 · US · 12&quot; Vinyl · 6 tracks');
+    expect(out).toContain('Blue Note · BLP 4003');
+    expect(out).toContain(`src="https://coverartarchive.org/release/${MB}/front-250"`);
+    expect(out).toContain('Found by catalog number');
+  });
+
+  it('searches what was sent once the form is used, blanks included', async () => {
+    signedIn();
+    await html({ searched: '1', title: 'Moanin', catalogNumber: '' });
+    expect(Object.fromEntries(searchUrl!.searchParams)).toEqual({ title: 'Moanin' });
+  });
+
+  it('doesn’t call out with nothing to search on', async () => {
+    signedIn();
+    const out = await html({ searched: '1', artist: 'Art Blakey' });
+    expect(searchUrl).toBeUndefined();
+    expect(out).toMatch(/catalog number, a barcode or a title/);
+  });
+
+  it('says so when nothing matches', async () => {
+    signedIn(() => reply(200, { searchedBy: null, candidates: [] }));
+    expect(await html()).toMatch(/Nothing on MusicBrainz matches/);
+  });
+
+  it('says MusicBrainz is busy on a 503, without failing the page', async () => {
+    signedIn(() => reply(503));
+    expect(await html()).toMatch(/MusicBrainz is busy/);
+  });
+
+  it('404s an album the caller can’t see', async () => {
+    signedIn();
+    vi.mocked(globalThis.fetch).mockImplementation(async (input) => {
+      const url = new URL(String(input));
+      return url.pathname.endsWith('/auth/me') ? reply(200, me) : reply(404);
+    });
+    await expect(html()).rejects.toThrow('NOT_FOUND');
+  });
+});

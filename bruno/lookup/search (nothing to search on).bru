@@ -1,0 +1,24 @@
+meta {
+  name: search (nothing to search on)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/lookup/musicbrainz/search?artist=Art%20Blakey
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}
+
+docs {
+  An artist alone is too broad: a catalogNumber, barcode or title is required.
+}

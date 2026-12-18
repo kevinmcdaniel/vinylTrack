@@ -25,7 +25,7 @@
 - `be/src/common/` — shared middleware: error handling, `authorize.ts` (who the caller is), `policy.ts` (what they may touch)
 - `be/src/prisma/` — schema, migrations, seed script
 
-Each resource is a route → controller → service vertical; `artist` is the reference implementation. Every response uses the same envelope, and the error classes in `common/errorHandler.ts` map to status codes (`ValidationError` 406, `ConflictError` 409, `NotFoundError` 404, `AuthError` 401).
+Each resource is a route → controller → service vertical; `artist` is the reference implementation. Every response uses the same envelope, and the error classes in `common/errorHandler.ts` map to status codes (`ValidationError` 406, `ConflictError` 409, `NotFoundError` 404, `AuthError` 401, `UpstreamError` 503).
 
 `authorize.ts` resolves the caller from a short-lived bearer token the FE signs (see [Sign-in and access](#sign-in-and-access-73-74)); the `x-user-email` dev header still works in `development`/`test` only, for the BE tests and Bruno. `policy.ts` scopes collection-owned resources to the collections you own or have been shared. A resource in a collection you cannot reach reads as 404 rather than 403, so the answer doesn't reveal that it exists. See [issue #26](https://github.com/kevinmcdaniel/vinylTrack/issues/26) and the matrix comment at the top of `policy.ts`.
 
@@ -45,7 +45,11 @@ The models live in `be/src/prisma/collection.prisma`, **not** in `schema.prisma`
 
 Two things to know before reading it. **A copy carries its own owner** rather than inheriting one from wherever it sits, which is what lets a lent record keep its attribution when it moves. And **an owner is not a user**: `owner.userId` is nullable, so a grandparent or a kid too young to sign in can own records without an account.
 
-Landed in [issue #2](https://github.com/kevinmcdaniel/vinylTrack/issues/2) and reshaped by [issue #53](https://github.com/kevinmcdaniel/vinylTrack/issues/53). Album art ([#15](https://github.com/kevinmcdaniel/vinylTrack/issues/15)) and external metadata ([#16](https://github.com/kevinmcdaniel/vinylTrack/issues/16)) extend it further.
+Landed in [issue #2](https://github.com/kevinmcdaniel/vinylTrack/issues/2) and reshaped by [issue #53](https://github.com/kevinmcdaniel/vinylTrack/issues/53). An album also keeps the MusicBrainz release a lookup matched (`musicbrainzReleaseId`) and its barcode as printed ([#16](https://github.com/kevinmcdaniel/vinylTrack/issues/16)). Album art ([#15](https://github.com/kevinmcdaniel/vinylTrack/issues/15)) and external metadata ([#16](https://github.com/kevinmcdaniel/vinylTrack/issues/16)) extend it further.
+
+### Looking albums up on MusicBrainz (#16)
+
+The BE is the only caller of MusicBrainz (`be/src/common/musicbrainz.ts`): one queue per process spaces calls 1.1 s apart, sends a User-Agent naming the app and this repo, retries a 503 once, and turns any other failure into a 503 for our caller. Log lines carry the status or error name, never the query. `GET /api/lookup/musicbrainz/search` tries label + catalog number, then barcode, then artist + title, and answers `{ searchedBy, candidates }`; `GET /api/lookup/musicbrainz/release/:id` maps one release to album fields, with the label and artists of ours it matches by name. Both only read: the FE's confirm screen writes the ticked fields through the ordinary album update. Tests never go out; `be/src/tests/fixtures/musicbrainz/` holds trimmed real responses (MusicBrainz core data is CC0). Cover thumbnails load straight from the Cover Art Archive, which `img-src` in `fe/next.config.ts` allows.
 
 ## Frontend
 
