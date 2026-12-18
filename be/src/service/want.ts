@@ -236,7 +236,12 @@ export const markWantItemFoundService = async (
       },
       include: { location: true, owner: { select: { id: true, name: true } }, source: true },
     });
-    const resultAlbum = await tx.album.findUniqueOrThrow({ where: { id: resolvedAlbumId as string } });
+    // Shaped like every other album row (#164): its label, never the search key.
+    const resultAlbum = await tx.album.findUniqueOrThrow({
+      where: { id: resolvedAlbumId as string },
+      include: { label: { select: { id: true, name: true } } },
+      omit: { catalogNumberKey: true },
+    });
     await tx.want_item.delete({ where: { id } });
 
     return { copy, album: resultAlbum };

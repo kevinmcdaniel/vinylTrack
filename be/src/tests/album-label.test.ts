@@ -172,6 +172,16 @@ describe('POST /api/want/:id/found — a new album with label and catalog number
     expect(album).toMatchObject({ labelId: blueNote.id, catalogNumber: 'BST 4003' });
     expect(await keyOf(album!.id)).toBe('bst4003');
   });
+
+  it('answers with the album like every other album row: label, no catalogNumberKey', async () => {
+    const want = await prisma.want_item.create({ data: { collectionId, artistId, priority: 'must-have' } });
+    const res = await request(app).post(`/api/want/${want.id}/found`).set(as(owner)).send({
+      locationId, album: { title: `${T}FoundShape`, labelId: columbia.id, catalogNumber: 'CS 1' },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data.album).toMatchObject({ label: { id: columbia.id, name: columbia.name }, catalogNumber: 'CS 1' });
+    expect(res.body.data.album).not.toHaveProperty('catalogNumberKey');
+  });
 });
 
 describe('GET /api/album?q= — catalog number and label', () => {
