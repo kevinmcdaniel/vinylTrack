@@ -24,7 +24,37 @@ export const getArtistService = async (id: string, accessibleCollectionIds?: str
   });
   if (!artist) return null;
   const { albums, ...rest } = artist;
-  return { ...rest, albums: albums.map((a) => a.album) };
+  return { ...rest, albums: albums.map((a) => a.album), appearances: await appearancesOf(id, accessibleCollectionIds), memberOf: [] };
+};
+
+type Appearance = {
+  album: { id: string; title: string; format: string | null; year: number | null; collection: { id: string; name: string } };
+  roles: { role: string; detail: string | null; tracks: string[] }[];
+};
+
+// What an artist is credited on (#168): one entry per album, by title, each
+// role + detail once with the tracks it covers (by position, else title; []
+// = the whole album). Same scope as the albums above: a collection the caller
+// can't see never shows, not even as a count.
+const appearancesOf = async (artistId: string, accessibleCollectionIds?: string[]): Promise<Appearance[]> => {
+  const credits = await prisma.credit.findMany({
+    where: { artistId, ...(accessibleCollectionIds ? { album: { collectionId: { in: accessibleCollectionIds } } } : {}) },
+    select: {
+      role: true, detail: true,
+      track: { select: { position: true, title: true } },
+      album: { select: { id: true, title: true, format: true, year: true, collection: { select: { id: true, name: true } } } },
+    },
+    orderBy: [{ album: { title: 'asc' } }, { albumId: 'asc' }, { sortOrder: 'asc' }],
+  });
+  const byAlbum = new Map<string, Appearance>();
+  for (const { album, role, detail, track } of credits) {
+    const entry = byAlbum.get(album.id) ?? { album, roles: [] };
+    byAlbum.set(album.id, entry);
+    let line = entry.roles.find((r) => r.role === role && r.detail === detail);
+    if (!line) entry.roles.push(line = { role, detail, tracks: [] });
+    if (track) line.tracks.push(track.position ?? track.title);
+  }
+  return [...byAlbum.values()];
 };
 
 export const createArtistService = async (data: { name: string; sortName?: string; notes?: string }) => {
