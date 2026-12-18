@@ -1,0 +1,28 @@
+meta {
+  name: list labels
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/label
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("the seeded Columbia label has CL and CS (#164)", function() {
+    const columbia = (res.body.data || []).find(l => l.name === "Columbia");
+    expect(columbia, "the seeded label is missing — run: docker compose run --rm seed").to.not.be.undefined;
+    expect(columbia.abbreviations.map(a => a.abbreviation)).to.eql(["CL", "CS"]);
+  });
+}

@@ -1,0 +1,30 @@
+meta {
+  name: add abbreviation (duplicate)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}/abbreviation
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "abbreviation": "zq-x"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.status: eq 409
+}
+
+docs {
+  Compared ignoring case, spaces and dashes, on this label only.
+}

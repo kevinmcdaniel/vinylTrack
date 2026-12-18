@@ -23,6 +23,8 @@ export default async function AlbumPage({ params, searchParams }: Props) {
   }
 
   const meta = [album.format, album.year, album.genre].filter(Boolean).join(' · ');
+  // Two separate fields (#164), shown together when either is set.
+  const labelLine = [album.label?.name, album.catalogNumber].filter(Boolean).join(' · ');
   const physical = showsPhysicalDetail(album.collection.kind);
   // After Found it (#8): `?found=<copy id>`, honored only for one of this album's copies.
   const found = album.copies.find((c) => c.id === query.found);
@@ -62,6 +64,7 @@ export default async function AlbumPage({ params, searchParams }: Props) {
           </p>
         )}
         {meta && <p className="mt-1 text-xs uppercase tracking-wide opacity-55">{meta}</p>}
+        {labelLine && <p data-label-line="" className="mt-1 text-xs opacity-55">{labelLine}</p>}
         {album.notes && <p className="mt-2 text-sm opacity-80">{album.notes}</p>}
       </div>
 

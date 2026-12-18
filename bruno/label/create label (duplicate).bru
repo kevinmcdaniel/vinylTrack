@@ -1,0 +1,30 @@
+meta {
+  name: create label (duplicate)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/label
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{sharedEmail}}
+}
+
+body:json {
+  {
+    "name": "_bruno_ label"
+  }
+}
+
+assert {
+  res.status: eq 409
+  res.body.status: eq 409
+}
+
+docs {
+  Same name ignoring case is already in the family's list (#164).
+}

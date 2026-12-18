@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Label } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
+import LabelPicker, { type CreateLabel } from './LabelPicker';
 
 type AlbumRow = { id: string; title: string; year: number | null; artists: string[] };
 type AlbumMatch = AlbumRow & { copyCount: number };
@@ -24,13 +26,15 @@ const copies = (n: number) => (n === 0 ? 'no copies yet' : n === 1 ? '1 copy' : 
  * never the POST). JS adds search as you type and a warning when a new album
  * looks like one already there, which offers to switch to it. Warn, never block.
  */
-export default function AlbumChoice({ collectionName, mode = 'existing', query = '', results = [], artists, createArtist, searchAlbums, findMatches }: {
+export default function AlbumChoice({ collectionName, mode = 'existing', query = '', results = [], artists, labels, createArtist, createLabel, searchAlbums, findMatches }: {
   collectionName: string;
   mode?: 'existing' | 'new';
   query?: string;
   results?: AlbumRow[];
   artists: { id: string; name: string }[];
+  labels: Label[];
   createArtist: CreateArtist;
+  createLabel: CreateLabel;
   searchAlbums: (q: string) => Promise<AlbumRow[]>;
   findMatches: (title: string, artistIds: string[]) => Promise<AlbumMatch[]>;
 }) {
@@ -173,6 +177,7 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
           <input name="genre" className={input} />
         </label>
         <ArtistPicker artists={artists} selected={[]} createArtist={createArtist} />
+        <LabelPicker labels={labels} create={createLabel} />
         <label className={label}>
           Album notes
           <textarea name="albumNotes" rows={2} className={input} />

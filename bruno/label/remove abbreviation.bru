@@ -1,0 +1,26 @@
+meta {
+  name: remove abbreviation
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}/abbreviation/{{brunoAbbreviation2Id}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("data is null", function() {
+    expect(res.body.data).to.be.null;
+  });
+}

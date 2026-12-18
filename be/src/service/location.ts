@@ -85,7 +85,7 @@ export const getLocationService = async (id: string) => {
   const descendantIds = await collectDescendantLocationIds(id);
   const copies = await prisma.copy.findMany({
     where: { locationId: { in: descendantIds } },
-    include: { album: true, source: true },
+    include: { album: { omit: { catalogNumberKey: true } }, source: true },
   });
   return { ...location, copies };
 };

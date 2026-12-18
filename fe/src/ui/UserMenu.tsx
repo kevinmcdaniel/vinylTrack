@@ -64,6 +64,7 @@ export default async function UserMenu() {
           <li><Link href="/collection/new" className={menuLink}>New collection</Link></li>
           <li><Link href="/owners" className={menuLink}>Owners</Link></li>
           <li><Link href="/stores" className={menuLink}>Stores</Link></li>
+          <li><Link href="/labels" className={menuLink}>Labels</Link></li>
           <li><Link href="/help" className={menuLink}>Help</Link></li>
         </ul>
         <label className="flex items-center justify-between gap-2 text-xs text-text-muted">

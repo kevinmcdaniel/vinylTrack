@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import AlbumChoice from './AlbumChoice';
 
 const artists = [{ id: 'ar-1', name: 'Miles Davis' }, { id: 'ar-2', name: 'Bill Evans' }];
+const labels = [{ id: 'l-col', name: 'Columbia', abbreviations: [{ id: 'ab-1', abbreviation: 'CS' }] }];
 const kindOfBlue = { id: 'a-1', title: 'Kind of Blue', year: 1959, artists: ['Miles Davis'] };
 
 const renderIt = (props: Partial<Parameters<typeof AlbumChoice>[0]> = {}) => {
@@ -14,7 +15,9 @@ const renderIt = (props: Partial<Parameters<typeof AlbumChoice>[0]> = {}) => {
       <AlbumChoice
         collectionName="Vinyl"
         artists={artists}
+        labels={labels}
         createArtist={vi.fn()}
+        createLabel={vi.fn()}
         searchAlbums={searchAlbums}
         findMatches={findMatches}
         {...props}
@@ -28,7 +31,7 @@ const mode = (name: 'Existing album' | 'New album') => screen.getByRole('radio',
 // #123: add a copy with an album already in the collection, or a new one.
 describe('AlbumChoice', () => {
   it('starts on Existing album, or on New when asked', () => {
-    const { unmount } = render(<form><AlbumChoice collectionName="Vinyl" artists={artists} createArtist={vi.fn()} searchAlbums={vi.fn()} findMatches={vi.fn()} /></form>);
+    const { unmount } = render(<form><AlbumChoice collectionName="Vinyl" artists={artists} labels={labels} createArtist={vi.fn()} createLabel={vi.fn()} searchAlbums={vi.fn()} findMatches={vi.fn()} /></form>);
     expect(mode('Existing album')).toBeChecked();
     expect(mode('Existing album')).toHaveAttribute('name', 'albumMode');
     unmount();
@@ -91,5 +94,15 @@ describe('AlbumChoice', () => {
     renderIt({ mode: 'new' });
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveAttribute('name', 'albumTitle');
     expect(screen.getByRole('textbox', { name: 'Album notes' })).toHaveAttribute('name', 'albumNotes');
+  });
+
+  // #164: a new album's label and catalog number, two fields in the new half.
+  it('gives a new album its own catalog number and label fields', async () => {
+    renderIt({ mode: 'new' });
+    const fields = new FormData(document.querySelector('form')!);
+    expect(fields.get('catalogNumber')).toBe('');
+    expect(fields.get('labelId')).toBe('');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Catalog number' }), 'CS 9914');
+    expect(screen.getByRole('radio', { name: /Columbia/ })).toBeChecked();
   });
 });

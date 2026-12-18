@@ -1,0 +1,30 @@
+meta {
+  name: suggest labels by catalog number (no match)
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/label?catalogNumber=99999
+  body: none
+  auth: inherit
+}
+
+params:query {
+  catalogNumber: 99999
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("bare digits suggest nothing", function() {
+    expect(res.body.data).to.eql([]);
+  });
+}

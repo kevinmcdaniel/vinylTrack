@@ -1,0 +1,27 @@
+meta {
+  name: add abbreviation (label not found)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/label/{{missingId}}/abbreviation
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "abbreviation": "ZQ"
+  }
+}
+
+assert {
+  res.status: eq 404
+  res.body.status: eq 404
+  res.body.data: isNull
+}

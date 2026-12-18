@@ -1,8 +1,9 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { apiDelete, apiPatch, apiPost } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
+import type { Label, LabelAbbreviation } from '@/lib/types';
 
 const field = (formData: FormData, name: string) => {
   const v = formData.get(name);
@@ -35,6 +36,8 @@ export async function updateAlbum(formData: FormData) {
   for (const name of OPTIONAL) body[name] = field(formData, name) || null;
   body.year = year(formData);
   body.artistIds = artistIds(formData);
+  // Two separate fields (#164); a form without them leaves both alone.
+  for (const name of ['labelId', 'catalogNumber']) if (formData.has(name)) body[name] = field(formData, name) || null;
   const code = await attempt(() => apiPatch(`/album/${enc(id)}`, body));
   redirect(code ? `/album/${enc(id)}/edit?error=${code}` : `/album/${enc(id)}`);
 }
@@ -54,5 +57,36 @@ export async function createArtist(name: string): Promise<CreateArtistResult> {
     return { artist: { id: artist.id, name: artist.name } };
   } catch (error) {
     return { error: actionErrorCode(error) };
+  }
+}
+
+export type CreateLabelResult = { label: Label } | { error: ActionErrorCode };
+
+/**
+ * LabelPicker's "add a label" (#164): the label, then its abbreviation if one
+ * was typed, two separate BE writes. A label already there (a 409) is handed
+ * back instead: picking it is what was wanted. A refused abbreviation never
+ * undoes the label; it can be fixed on the label's own page.
+ */
+export async function createLabelInline(input: { name: string; abbreviation: string }): Promise<CreateLabelResult> {
+  const name = input.name.trim();
+  let label: Label;
+  try {
+    label = await apiPost<Label>('/label', { name });
+  } catch (error) {
+    const code = actionErrorCode(error);
+    if (code !== 'in-use') return { error: code };
+    const existing = (await apiGet<Label[]>('/label')).find((l) => l.name.trim().toLowerCase() === name.toLowerCase());
+    if (!existing) return { error: code };
+    label = existing;
+  }
+  const abbreviation = input.abbreviation.trim();
+  if (!abbreviation) return { label };
+  try {
+    const added = await apiPost<LabelAbbreviation>(`/label/${enc(label.id)}/abbreviation`, { abbreviation });
+    return { label: { ...label, abbreviations: [...label.abbreviations, added] } };
+  } catch (error) {
+    actionErrorCode(error);
+    return { label };
   }
 }

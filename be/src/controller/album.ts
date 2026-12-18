@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ValidationError, ConflictError, NotFoundError } from '../common/errorHandler.js';
 import { routeParam } from '../common/utils.js';
-import { parseYear } from '../common/fields.js';
+import { parseCatalogNumber, parseYear } from '../common/fields.js';
 import { accessibleCollectionIds } from '../common/policy.js';
 import {
   listAlbumsService,
@@ -42,11 +42,12 @@ export const listAlbumMatches = async (req: Request, res: Response, next: NextFu
       return value;
     };
     const [collectionId, title, artistIds] = [one('collectionId'), one('title'), one('artistIds')];
+    const [labelId, catalogNumber] = [one('labelId'), one('catalogNumber')];
     if (!collectionId) throw new ValidationError('collectionId is required.');
     if (!title) throw new ValidationError('title is required.');
     const scope = req.user!.isAdmin ? undefined : await accessibleCollectionIds(req.user!.id);
     const ids = (artistIds ?? '').split(',').map((id) => id.trim()).filter(Boolean);
-    const records = await findAlbumMatchesService({ collectionId, title, artistIds: ids }, scope);
+    const records = await findAlbumMatchesService({ collectionId, title, artistIds: ids, labelId, catalogNumber }, scope);
     res.json({ message: 'Album matches', data: records, status: 200 });
   } catch (error) {
     next(error);
@@ -66,10 +67,13 @@ export const getAlbum = async (req: Request, res: Response, next: NextFunction) 
 
 export const createAlbum = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { collectionId, title, format, year, genre, notes, coverImageUrl, artistIds } = req.body;
+    const { collectionId, title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber } = req.body;
     if (!collectionId) throw new ValidationError('collectionId is required.');
     if (!title) throw new ValidationError('title is required.');
-    const record = await createAlbumService({ collectionId, title, format, year: parseYear(year), genre, notes, coverImageUrl, artistIds });
+    const record = await createAlbumService({
+      collectionId, title, format, year: parseYear(year), genre, notes, coverImageUrl, artistIds,
+      labelId, catalogNumber: parseCatalogNumber(catalogNumber),
+    });
     res.status(201).json({ message: 'Album created', data: record, status: 201 });
   } catch (error) {
     if (isPrismaError(error, 'P2003')) return next(new ConflictError('collectionId or one of artistIds does not exist.'));
@@ -82,8 +86,11 @@ export const updateAlbum = async (req: Request, res: Response, next: NextFunctio
     const id = routeParam(req.params.id);
     const existing = await getAlbumService(id);
     if (!existing) throw new NotFoundError(`Album id:${id} not found.`);
-    const { title, format, year, genre, notes, coverImageUrl, artistIds } = req.body;
-    const record = await updateAlbumService(id, { title, format, year: parseYear(year), genre, notes, coverImageUrl, artistIds });
+    const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber } = req.body;
+    const record = await updateAlbumService(id, {
+      title, format, year: parseYear(year), genre, notes, coverImageUrl, artistIds,
+      labelId, catalogNumber: parseCatalogNumber(catalogNumber),
+    });
     res.json({ message: 'Album updated', data: record, status: 200 });
   } catch (error) {
     if (isPrismaError(error, 'P2003')) return next(new ConflictError('one of artistIds does not exist.'));

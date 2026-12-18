@@ -1,0 +1,30 @@
+meta {
+  name: search albums by catalog number
+  type: http
+  seq: 26
+}
+
+get {
+  url: {{baseUrl}}/api/album?q=zqx 123
+  body: none
+  auth: inherit
+}
+
+params:query {
+  q: zqx 123
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("ignores case, spaces and dashes (#164)", function() {
+    expect(res.body.data.map(a => a.id)).to.include(bru.getVar("albumId"));
+  });
+}

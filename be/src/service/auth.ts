@@ -1,6 +1,7 @@
 // auth.ts - sign-in: the only place users are created (#73, #11).
 import { Prisma, type PrismaClient } from '../generated/client/client.js';
 import { AuthError, ValidationError } from '../common/errorHandler.js';
+import { isWriteConflict } from '../common/transaction.js';
 
 export type SignInProvider = 'google' | 'email' | 'dev';
 export type SignInInput = { provider: SignInProvider; email: string; name?: string | null; avatar?: string | null };
@@ -10,16 +11,6 @@ export type SignedInUser = { id: string; email: string; name: string | null; sta
 const select = { id: true, email: true, name: true, status: true, isAdmin: true } as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_ATTEMPTS = 5;
-
-// A lost race: Prisma's P2034, or (through the pg driver adapter) a
-// DriverAdapterError for TransactionWriteConflict; P2002 if both inserted the
-// same email. All mean "retry and look again".
-function isWriteConflict(error: unknown): boolean {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) return error.code === 'P2034' || error.code === 'P2002';
-  if (!(error instanceof Error)) return false;
-  const kind = (error.cause as { kind?: unknown } | undefined)?.kind;
-  return kind === 'TransactionWriteConflict' || /TransactionWriteConflict|could not serialize/i.test(error.message);
-}
 
 // Emails are stored lowercase from here on, but match any existing row
 // regardless of case, so nobody gets a second account over capitalisation.

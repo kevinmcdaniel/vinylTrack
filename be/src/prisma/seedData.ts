@@ -15,3 +15,12 @@ export const seedUsers = {
   // separate identity so "owner" and "admin" can't be silently conflated (#34).
   admin: { email: 'admin@example.com', name: 'Admin', status: 'active', isAdmin: true },
 } as const;
+
+// Record labels (#164) and the prefixes each used in its catalog numbers.
+// Several where the label really used several (mono/stereo series).
+export const seedLabels: { name: string; abbreviations: string[] }[] = [
+  { name: 'Columbia', abbreviations: ['CL', 'CS'] },
+  { name: 'Blue Note', abbreviations: ['BLP', 'BST'] },
+  { name: 'Capitol', abbreviations: ['T', 'ST'] },
+  { name: 'Impulse!', abbreviations: ['A', 'AS'] },
+];

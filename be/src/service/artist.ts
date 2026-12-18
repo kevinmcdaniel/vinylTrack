@@ -18,7 +18,7 @@ export const getArtistService = async (id: string, accessibleCollectionIds?: str
         where: accessibleCollectionIds
           ? { album: { collectionId: { in: accessibleCollectionIds } } }
           : {},
-        include: { album: { include: { collection: { select: { id: true, name: true } } } } },
+        include: { album: { include: { collection: { select: { id: true, name: true } } }, omit: { catalogNumberKey: true } } },
       },
     },
   });

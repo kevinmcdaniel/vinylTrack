@@ -79,3 +79,31 @@ describe('/album/[id]', () => {
     expect(out).not.toContain('Added');
   });
 });
+
+// #164: label and catalog number, two separate fields, shown together when set.
+describe('/album/[id] — label and catalog number', () => {
+  const page = async (fields: Record<string, unknown>) => {
+    stubAppEnv();
+    auth.mockResolvedValue({ user: { id: 'u-1' } });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/auth/me')) return reply(200, me);
+      if (path.endsWith('/album/a-1')) return reply(200, { ...album, ...fields });
+      return reply(404);
+    });
+    return renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve({}) }));
+  };
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it.each([
+    ['both', { label: { id: 'l-1', name: 'Columbia' }, catalogNumber: 'CL 1355' }, 'Columbia · CL 1355'],
+    ['the label alone', { label: { id: 'l-1', name: 'Columbia' }, catalogNumber: null }, 'Columbia'],
+    ['the catalog number alone', { label: null, catalogNumber: '84003' }, '84003'],
+  ])('shows %s', async (_case, fields, text) => {
+    expect(await page(fields)).toContain(`>${text}<`);
+  });
+
+  it('shows no label line for neither', async () => {
+    expect(await page({ label: null, catalogNumber: null })).not.toContain('data-label-line');
+  });
+});

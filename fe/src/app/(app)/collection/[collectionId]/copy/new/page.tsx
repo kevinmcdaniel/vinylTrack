@@ -5,10 +5,10 @@ import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
 import { requireActiveUser } from '@/lib/session';
 import { storeOptions } from '@/lib/stores';
-import type { Artist, Collection, Location, OwnerRow, Source } from '@/lib/types';
+import type { Artist, Collection, Label, Location, OwnerRow, Source } from '@/lib/types';
 import AlbumChoice from '@/ui/AlbumChoice';
 import CopyForm from '@/ui/CopyForm';
-import { createArtist } from '../../../../album/actions';
+import { createArtist, createLabelInline } from '../../../../album/actions';
 import { addCopy, createLocationInline, createOwnerInline, createStoreInline, findAlbumMatches, searchAlbums } from '../../../../copy/actions';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 const MESSAGES = {
   'pick-album': 'Pick an album, or switch to New album.',
   'title': 'Give the new album a title.',
-  'invalid': 'Check the details: a location and owner from this collection, a year like 1972, a price like 12.50.',
+  'invalid': 'Check the details: a location and owner from this collection, a year like 1972, a price like 12.50, a label that still exists.',
   'in-use': 'That location, owner, store or artist no longer exists. Pick again.',
   'forbidden': 'You can’t add copies to this collection.',
 };
@@ -43,11 +43,12 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
     if (e instanceof ApiError && e.notFound) notFound();
     throw e;
   }
-  const [locations, owners, stores, artists, results] = await Promise.all([
+  const [locations, owners, stores, artists, labels, results] = await Promise.all([
     apiGet<Location[]>('/location', { collectionId: collection.id }),
     apiGet<OwnerRow[]>('/owner'),
     apiGet<Source[]>('/source'),
     apiGet<Artist[]>('/artist'),
+    apiGet<Label[]>('/label'),
     q ? searchAlbums(collection.id, q) : Promise.resolve([]),
   ]);
   const kind = collection.kind === 'digital' ? 'digital' : 'physical';
@@ -80,7 +81,9 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
           query={q}
           results={results}
           artists={artists}
+          labels={labels}
           createArtist={createArtist}
+          createLabel={createLabelInline}
           searchAlbums={searchAlbums.bind(null, collection.id)}
           findMatches={findAlbumMatches.bind(null, collection.id)}
         />
