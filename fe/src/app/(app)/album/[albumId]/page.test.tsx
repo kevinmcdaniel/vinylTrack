@@ -112,3 +112,42 @@ describe('/album/[id] — label and catalog number', () => {
     expect(await page({ label: null, catalogNumber: null })).not.toContain('data-label-line');
   });
 });
+
+// #167: the album's track list, grouped by side, hidden when there is none.
+describe('/album/[id] — tracks', () => {
+  const tr = (id: string, side: string | null, position: string | null, title: string, lengthMs: number | null, disc = 1) =>
+    ({ id, disc, side, position, title, lengthMs, notes: null });
+  const render = async (tracks: unknown[]) => {
+    stubAppEnv();
+    auth.mockResolvedValue({ user: { id: 'u-1' } });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/auth/me')) return reply(200, me);
+      if (path.endsWith('/album/a-1')) return reply(200, { ...album, tracks });
+      return reply(404);
+    });
+    return renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve({}) }));
+  };
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('lists the tracks by side, each with its position and length', async () => {
+    const out = await render([
+      tr('t1', 'A', 'A1', 'So What', 562000),
+      tr('t2', 'B', 'B1', 'All Blues', null),
+    ]);
+    expect(out).toMatch(/>6 tracks<|>2 tracks</);
+    expect(out).toContain('Side A');
+    expect(out).toContain('Side B');
+    expect(out).toMatch(/A1<\/span><span[^>]*>So What<\/span><span[^>]*>9:22</);
+    expect(out).toMatch(/B1<\/span><span[^>]*>All Blues<\/span><span[^>]*><\/span>/);
+    expect(out.indexOf('Side A')).toBeLessThan(out.indexOf('Side B'));
+  });
+
+  it('shows one track as “1 track”', async () => {
+    expect(await render([tr('t1', null, '1', 'Solo', 1000)])).toContain('>1 track<');
+  });
+
+  it('shows no Tracks section without tracks', async () => {
+    expect(await render([])).not.toMatch(/\btracks?</);
+  });
+});
