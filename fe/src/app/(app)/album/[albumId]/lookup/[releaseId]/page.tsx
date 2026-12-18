@@ -16,6 +16,7 @@ const MESSAGES = {
   'invalid': 'One of those values wasn’t accepted. Untick it and try again, or edit the album by hand.',
   'forbidden': 'You can’t change this album.',
   'not-found': 'That album no longer exists.',
+  'credits-tracks': 'Some of the personnel are on tracks your album doesn’t have: tick Tracks too, or untick Personnel.',
 };
 
 type Props = {
@@ -33,6 +34,28 @@ function Value({ row, side }: { row: LookupRow; side: 'current' | 'incoming' }) 
       className="h-24 w-24 rounded-md bg-surface-2 object-cover" />;
   }
   return <span className="break-words">{value}</span>;
+}
+
+/**
+ * A MusicBrainz person whose name matches one of ours that has no MusicBrainz
+ * id yet (#168) is offered, ticked, never assumed: unticked, they come in as
+ * a new artist. A match by id needs no box.
+ */
+function PersonMatches({ release }: { release: LookupRelease }) {
+  const byName = release.people.filter((p) => p.match?.by === 'name');
+  if (!byName.length) return null;
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {byName.map((p) => (
+        <li key={p.musicbrainzId}>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="samePerson" value={p.musicbrainzId} defaultChecked />
+            <span>{p.name} is our {p.match!.name}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /**
@@ -94,6 +117,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
             <span key={i} hidden>
               <input type="hidden" name="in_artistName" value={a.name} />
               <input type="hidden" name="in_artistId" value={a.match?.id ?? ''} />
+              <input type="hidden" name="in_artistMbid" value={a.musicbrainzId} />
             </span>
           ))}
 
@@ -109,6 +133,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
                   <div className="flex flex-col gap-1"><span className="text-xs text-text-muted">Now</span><Value row={row} side="current" /></div>
                   <div className="flex flex-col gap-1"><span className="text-xs text-text-muted">MusicBrainz</span><Value row={row} side="incoming" /></div>
                 </div>
+                {row.key === 'credits' && <PersonMatches release={release} />}
                 {row.key === 'tracks' && (
                   <ol className="flex flex-col font-mono text-xs text-text-muted">
                     {release.tracks.map((t, i) => (

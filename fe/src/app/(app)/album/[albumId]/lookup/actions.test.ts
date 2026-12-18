@@ -123,3 +123,87 @@ describe('applyLookup', () => {
     await expect(applyLookup(form({ ...incoming, in_tracks: 'A1 Moanin', apply: ['tracks'] }))).rejects.toThrow(/looked-up=1/);
   });
 });
+
+// #168: the release's personnel, people matched or added, in the same PATCH.
+describe('applyLookup — personnel', () => {
+  const tr = (position: string, title: string) => ({ disc: 1, side: 'A', position, title, lengthMs: null });
+  const release = {
+    musicbrainzReleaseId: MB,
+    tracks: [tr('A1', 'Moanin’'), tr('A2', 'Are You Real?')],
+    people: [
+      { musicbrainzId: 'mb-m', name: 'Lee Morgan', kind: 'person', match: { id: 'ar-m', name: 'Lee Morgan', by: 'musicbrainz' } },
+      { musicbrainzId: 'mb-g', name: 'Benny Golson', kind: 'person', match: { id: 'ar-g', name: 'benny golson', by: 'name' } },
+      { musicbrainzId: 'mb-j', name: 'Jymie Merritt', kind: 'person', match: null },
+    ],
+    credits: [
+      { musicbrainzId: 'mb-m', role: 'performer', detail: 'trumpet', creditedAs: null, track: 0 },
+      { musicbrainzId: 'mb-g', role: 'composer', detail: null, creditedAs: 'B. Golson', track: 1 },
+      { musicbrainzId: 'mb-j', role: 'performer', detail: 'double bass', creditedAs: null, track: null },
+    ],
+  };
+  const ourTracks = [
+    { id: 't1', disc: 1, side: 'A', position: 'A2', title: 'Are You Real?', lengthMs: null, notes: null },
+    { id: 't2', disc: 1, side: 'A', position: 'A1', title: 'Moanin', lengthMs: null, notes: null },
+  ];
+  const backend = (over: { tracks?: unknown[]; artists?: unknown[] } = {}) => {
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === `/lookup/musicbrainz/release/${MB}`) return release;
+      if (path === '/album/a-1') return { id: 'a-1', tracks: over.tracks ?? ourTracks, credits: [] };
+      if (path === '/artist') return over.artists ?? [];
+      return null;
+    });
+    apiPatch.mockResolvedValue({});
+    apiPost.mockImplementation(async (_path: string, body: { name: string }) => ({ id: `new-${body.name}` }));
+  };
+  const base = { albumId: 'a-1', musicbrainzReleaseId: MB, apply: ['credits', 'tracks'], in_tracks: 'A1 Moanin’\nA2 Are You Real?' };
+  const albumPatch = () => apiPatch.mock.calls.find(([path]) => path === '/album/a-1')![1];
+
+  it('credits ours, adopts a ticked name match, adds the rest, all in one album write', async () => {
+    backend();
+    await expect(applyLookup(form({ ...base, samePerson: 'mb-g' }))).rejects.toThrow(/^REDIRECT \/album\/a-1\?looked-up=1$/);
+    expect(apiPatch).toHaveBeenCalledWith('/artist/ar-g', { musicbrainzId: 'mb-g', kind: 'person' });
+    expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Jymie Merritt', musicbrainzId: 'mb-j', kind: 'person' });
+    expect(albumPatch().credits).toEqual([
+      { artistId: 'ar-m', role: 'performer', detail: 'trumpet', creditedAs: null, source: 'musicbrainz', track: 0 },
+      { artistId: 'ar-g', role: 'composer', detail: null, creditedAs: 'B. Golson', source: 'musicbrainz', track: 1 },
+      { artistId: 'new-Jymie Merritt', role: 'performer', detail: 'double bass', creditedAs: null, source: 'musicbrainz', track: null },
+    ]);
+    expect(albumPatch().tracks).toHaveLength(2);
+  });
+
+  it('adds an unticked name match as a new artist', async () => {
+    backend();
+    await expect(applyLookup(form(base))).rejects.toThrow('REDIRECT');
+    expect(apiPatch).not.toHaveBeenCalledWith('/artist/ar-g', expect.anything());
+    expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Benny Golson', musicbrainzId: 'mb-g', kind: 'person' });
+  });
+
+  it('uses the artist that already has the id when adding one 409s', async () => {
+    backend({ artists: [{ id: 'ar-j', name: 'J. Merritt', musicbrainzId: 'mb-j' }] });
+    apiPost.mockRejectedValue(new ApiError(409, 'taken'));
+    await expect(applyLookup(form({ ...base, samePerson: 'mb-g' }))).rejects.toThrow(/looked-up=1/);
+    expect(albumPatch().credits[2].artistId).toBe('ar-j');
+  });
+
+  it('places them on the album’s own tracks when Tracks isn’t ticked', async () => {
+    backend();
+    await expect(applyLookup(form({ ...base, apply: 'credits', samePerson: 'mb-g' }))).rejects.toThrow(/looked-up=1/);
+    expect(albumPatch().credits.map((c: { track: number | null }) => c.track)).toEqual([1, 0, null]);
+    expect(albumPatch()).not.toHaveProperty('tracks');
+  });
+
+  it('refuses, writing nothing, when the album lacks one of their tracks', async () => {
+    backend({ tracks: [ourTracks[0]] });
+    await expect(applyLookup(form({ ...base, apply: ['credits', 'title'], in_title: 'X' })))
+      .rejects.toThrow(`REDIRECT /album/a-1/lookup/${MB}?error=credits-tracks`);
+    expect(apiPatch).not.toHaveBeenCalled();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('gives a new album artist its MusicBrainz id', async () => {
+    backend();
+    await expect(applyLookup(form({ albumId: 'a-1', musicbrainzReleaseId: MB, apply: 'artists', in_artistName: 'Art Blakey', in_artistId: '', in_artistMbid: 'mb-ab' })))
+      .rejects.toThrow('REDIRECT');
+    expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Art Blakey', musicbrainzId: 'mb-ab' });
+  });
+});

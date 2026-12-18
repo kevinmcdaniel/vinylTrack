@@ -1,5 +1,5 @@
 import { formatTracks } from './tracks';
-import type { Album, LookupRelease, LookupSearchedBy, Track } from './types';
+import type { Album, Credit, LookupRelease, LookupSearchedBy, Track } from './types';
 
 /**
  * The MusicBrainz lookup's pure halves (#16): what the search starts from, and
@@ -37,7 +37,7 @@ export function lookupQuery(album: Album, params: Params): LookupQuery {
 
 export const canSearch = (q: LookupQuery) => !!(q.catalogNumber || q.barcode || q.title);
 
-export type LookupField = 'title' | 'year' | 'format' | 'genre' | 'barcode' | 'catalogNumber' | 'label' | 'artists' | 'coverImageUrl' | 'tracks';
+export type LookupField = 'title' | 'year' | 'format' | 'genre' | 'barcode' | 'catalogNumber' | 'label' | 'artists' | 'coverImageUrl' | 'tracks' | 'credits';
 export type LookupRow = { key: LookupField; name: string; current: string; incoming: string; ticked: boolean; note?: string };
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -48,7 +48,7 @@ const names = (list: { name: string }[]) => list.map((a) => a.name).join(', ');
  * A row starts ticked only when the album has nothing there: filling a blank
  * is safe, replacing what someone typed is a choice.
  */
-export function lookupRows(album: Album & { tracks?: Track[] }, release: LookupRelease): LookupRow[] {
+export function lookupRows(album: Album & { tracks?: Track[]; credits?: Credit[] }, release: LookupRelease): LookupRow[] {
   const rows: LookupRow[] = [];
   const add = (key: LookupField, name: string, current: string, incoming: string, note?: string) => {
     if (!incoming || same(current, incoming)) return;
@@ -94,7 +94,62 @@ export function lookupRows(album: Album & { tracks?: Track[] }, release: LookupR
       ticked: ours.length === 0, ...(ours.length ? { note: 'replaces all of yours' } : {}),
     });
   }
+
+  // Who played on it (#168), one row: ticked over no credits, else it says it
+  // replaces them. Left out when the album's already read the same.
+  const theirs = release.credits ?? [];
+  const mine = album.credits ?? [];
+  if (theirs.length && !sameCredits(mine, ours, release)) {
+    const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+    const added = (release.people ?? []).filter((p) => !p.match);
+    const note = [added.length ? `will add ${added.length}: ${names(added)}` : '', mine.length ? 'replaces all of yours' : '']
+      .filter(Boolean).join('; ');
+    rows.push({
+      key: 'credits', name: 'Personnel', current: mine.length ? plural(mine.length, 'credit') : '',
+      incoming: `${plural(theirs.length, 'credit')} · ${plural((release.people ?? []).length, 'person').replace('persons', 'people')}`,
+      ticked: mine.length === 0, ...(note ? { note } : {}),
+    });
+  }
   return rows;
+}
+
+// The album's credits and the release's, as name + role + detail + track
+// position, compared as sets.
+function sameCredits(mine: Credit[], ourTracks: Track[], release: LookupRelease): boolean {
+  if (mine.length !== release.credits.length) return false;
+  const at = new Map(ourTracks.map((t) => [t.id, t.position ?? t.title]));
+  const sig = (name: string, role: string, detail: string | null, where: string) => [name.trim().toLowerCase(), role, detail ?? '', where].join('|');
+  const ours = new Set(mine.map((c) => sig(c.artist.name, c.role, c.detail, c.trackId ? at.get(c.trackId) ?? '?' : '')));
+  const name = new Map(release.people.map((p) => [p.musicbrainzId, p.match?.name ?? p.name]));
+  return release.credits.every((c) => {
+    const t = c.track === null ? undefined : release.tracks[c.track];
+    return ours.has(sig(name.get(c.musicbrainzId) ?? '', c.role, c.detail, t ? t.position ?? t.title : ''));
+  });
+}
+
+/**
+ * The release's credit track indexes on the list the album will have (#168):
+ * the release's own when its tracks are applied, else the album's, found by
+ * position, then title. A track the album lacks refuses the lot, rather than
+ * dropping someone's credit.
+ */
+export function placeCredits(
+  tracks: (number | null)[],
+  from: { position: string | null; title: string }[],
+  onto: { position: string | null; title: string }[],
+): { tracks: (number | null)[] } | { error: 'credits-tracks' } {
+  if (from === onto) return { tracks };
+  const norm = (v: string | null) => (v ?? '').trim().toLowerCase();
+  const out: (number | null)[] = [];
+  for (const i of tracks) {
+    if (i === null) { out.push(null); continue; }
+    const t = from[i];
+    let at = t?.position ? onto.findIndex((o) => norm(o.position) === norm(t.position)) : -1;
+    if (at < 0 && t) at = onto.findIndex((o) => norm(o.title) === norm(t.title));
+    if (at < 0) return { error: 'credits-tracks' };
+    out.push(at);
+  }
+  return { tracks: out };
 }
 
 export function searchedByText(by: LookupSearchedBy | null): string {

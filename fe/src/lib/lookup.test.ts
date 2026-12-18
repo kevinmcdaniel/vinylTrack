@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lookupQuery, lookupQueryFrom, lookupRows, searchedByText } from './lookup';
+import { lookupQuery, placeCredits, lookupQueryFrom, lookupRows, searchedByText } from './lookup';
 import type { Album, LookupRelease } from './types';
 
 // The MusicBrainz lookup's pure halves (#16): what to search for, and which
@@ -23,6 +23,8 @@ const release: LookupRelease = {
   artists: [{ name: 'Art Blakey & The Jazz Messengers', creditedAs: 'Art Blakey and The Jazz Messengers', musicbrainzId: 'mb-a', match: null }],
   coverImageUrl: 'https://coverartarchive.org/release/68cf83c9-3f68-4af2-9edd-37f22d5da600/front-500',
   tracks: [],
+  people: [],
+  credits: [],
 };
 
 describe('lookupQuery', () => {
@@ -130,5 +132,73 @@ describe('lookupRows — tracks', () => {
     expect(lookupRows(album({}), { ...release, tracks: [] }).some((r) => r.key === 'tracks')).toBe(false);
     const same = tracks.map((t, i) => ({ ...t, id: `t${i}`, notes: null }));
     expect(row({ ...album({}), tracks: same })).toBeUndefined();
+  });
+});
+
+// #168: the release's personnel, one row.
+describe('lookupRows — personnel', () => {
+  const tr = (position: string, title: string) => ({ disc: 1, side: position[0]!, position, title, lengthMs: null });
+  const person = (musicbrainzId: string, name: string, match: LookupRelease['people'][number]['match'] = null) =>
+    ({ musicbrainzId, name, kind: 'person' as const, match });
+  const withCredits: LookupRelease = {
+    ...release,
+    tracks: [tr('A1', 'Moanin’'), tr('A2', 'Are You Real?')],
+    people: [
+      person('mb-morgan', 'Lee Morgan', { id: 'ar-m', name: 'Lee Morgan', by: 'musicbrainz' }),
+      person('mb-golson', 'Benny Golson', { id: 'ar-g', name: 'benny golson', by: 'name' }),
+      person('mb-merritt', 'Jymie Merritt'),
+      person('mb-lion', 'Alfred Lion'),
+    ],
+    credits: [
+      { musicbrainzId: 'mb-morgan', role: 'performer', detail: 'trumpet', creditedAs: null, track: 0 },
+      { musicbrainzId: 'mb-golson', role: 'composer', detail: null, creditedAs: null, track: 1 },
+      { musicbrainzId: 'mb-merritt', role: 'performer', detail: 'double bass', creditedAs: null, track: 0 },
+      { musicbrainzId: 'mb-lion', role: 'producer', detail: null, creditedAs: null, track: null },
+    ],
+  };
+  const row = (a: Parameters<typeof lookupRows>[0], r = withCredits) => lookupRows(a, r).find((x) => x.key === 'credits');
+
+  it('offers them ticked for an album with none, saying who it adds', () => {
+    expect(row({ ...album({}), credits: [] })).toEqual({
+      key: 'credits', name: 'Personnel', current: '', incoming: '4 credits · 4 people', ticked: true,
+      note: 'will add 2: Jymie Merritt, Alfred Lion',
+    });
+  });
+
+  it('offers them unticked over credits the album has', () => {
+    const ours = [{ id: 'c', trackId: null, role: 'producer' as const, detail: null, creditedAs: null, source: 'manual' as const, artist: { id: 'x', name: 'X' } }];
+    expect(row({ ...album({}), credits: ours })).toMatchObject({ current: '1 credit', ticked: false, note: 'will add 2: Jymie Merritt, Alfred Lion; replaces all of yours' });
+  });
+
+  it('shows no row when the album’s credits already read the same', () => {
+    const ourTracks = [{ id: 't1', disc: 1, side: 'A', position: 'A1', title: 'Moanin’', lengthMs: null, notes: null },
+      { id: 't2', disc: 1, side: 'A', position: 'A2', title: 'Are You Real?', lengthMs: null, notes: null }];
+    const c = (name: string, role: 'performer' | 'composer' | 'producer', detail: string | null, trackId: string | null) =>
+      ({ id: name + role, trackId, role, detail, creditedAs: null, source: 'musicbrainz' as const, artist: { id: name, name } });
+    const ours = [c('Lee Morgan', 'performer', 'trumpet', 't1'), c('Benny Golson', 'composer', null, 't2'),
+      c('Jymie Merritt', 'performer', 'double bass', 't1'), c('Alfred Lion', 'producer', null, null)];
+    expect(row({ ...album({}), tracks: ourTracks, credits: ours })).toBeUndefined();
+    expect(row({ ...album({}), tracks: ourTracks, credits: ours.slice(1) })).toBeDefined();
+  });
+
+  it('shows no row when the release has no credits', () => {
+    expect(row(album({}), { ...withCredits, credits: [] })).toBeUndefined();
+  });
+});
+
+describe('placeCredits', () => {
+  const tr = (position: string | null, title: string) => ({ position, title });
+  const from = [tr('A1', 'Moanin’'), tr('A2', 'Are You Real?')];
+
+  it('keeps the release’s indexes when its tracks are what gets saved', () => {
+    expect(placeCredits([0, 1, null], from, from)).toEqual({ tracks: [0, 1, null] });
+  });
+
+  it('finds each track on the album’s own list by position, then title', () => {
+    expect(placeCredits([0, 1, null], from, [tr('a2', 'Other'), tr(null, 'moanin’')])).toEqual({ tracks: [1, 0, null] });
+  });
+
+  it('refuses a track the album doesn’t have', () => {
+    expect(placeCredits([1], from, [tr('A1', 'Moanin’')])).toEqual({ error: 'credits-tracks' });
   });
 });
