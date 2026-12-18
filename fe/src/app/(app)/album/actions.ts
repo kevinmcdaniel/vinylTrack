@@ -3,8 +3,9 @@
 import { redirect } from 'next/navigation';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
+import { parseCreditText, type CreditPayload, type ParsedCredit, type TrackRef } from '@/lib/credits';
 import { parseTracks, sameTrackText } from '@/lib/tracks';
-import type { Label, LabelAbbreviation } from '@/lib/types';
+import type { AlbumDetail, Artist, Label, LabelAbbreviation } from '@/lib/types';
 
 const field = (formData: FormData, name: string) => {
   const v = formData.get(name);
@@ -50,9 +51,47 @@ export async function updateAlbum(formData: FormData) {
     if (parsed.error) redirect(`/album/${enc(id)}/edit?error=tracks-${parsed.error}&line=${parsed.line}`);
     body.tracks = parsed.tracks;
   }
+  // The whole credit list (#168), on the same terms as the tracks: only when
+  // the box is there and its text changed. Track names count against the
+  // list this save writes, or the album's own when the tracks are unchanged.
+  const rawCredits = formData.get('credits');
+  const creditsOriginal = formData.get('creditsOriginal');
+  if (typeof rawCredits === 'string' && (typeof creditsOriginal !== 'string' || !sameTrackText(rawCredits, creditsOriginal))) {
+    const [album, artists] = await Promise.all([
+      apiGet<AlbumDetail>(`/album/${enc(id)}`),
+      apiGet<Artist[]>('/artist'),
+    ]);
+    const tracks: TrackRef[] = Array.isArray(body.tracks)
+      ? inReadOrder(body.tracks as (TrackRef & { disc: number })[])
+      : album.tracks ?? [];
+    const parsed = parseCreditText(rawCredits, { artists, tracks, existing: album.credits ?? [] });
+    if ('error' in parsed) redirect(`/album/${enc(id)}/edit?error=credits-${parsed.error}&line=${parsed.line}`);
+    body.credits = await withNewArtists(parsed.credits);
+  }
   const code = await attempt(() => apiPatch(`/album/${enc(id)}`, body));
   redirect(code ? `/album/${enc(id)}/edit?error=${code}` : `/album/${enc(id)}`);
 }
+
+// The BE reads a track list stable by disc (#167), so a credit's track index
+// counts the same way.
+const inReadOrder = <T extends { disc: number }>(tracks: T[]) =>
+  tracks.map((t, i) => ({ t, i })).sort((a, b) => a.t.disc - b.t.disc || a.i - b.i).map(({ t }) => t);
+
+// A `+Name` line asked for a new artist (#168): each name made once per save,
+// before the album write. One the write then refuses stays, like the
+// picker's own add.
+const withNewArtists = async (credits: ParsedCredit[]): Promise<CreditPayload[]> => {
+  const made = new Map<string, string>();
+  const out: CreditPayload[] = [];
+  for (const credit of credits) {
+    if ('artistId' in credit) { out.push(credit); continue; }
+    const { newArtist, ...rest } = credit;
+    const key = newArtist.toLowerCase();
+    if (!made.has(key)) made.set(key, (await apiPost<{ id: string }>('/artist', { name: newArtist })).id);
+    out.push({ ...rest, artistId: made.get(key)! });
+  }
+  return out;
+};
 
 export async function deleteAlbum(formData: FormData) {
   const id = field(formData, 'id');

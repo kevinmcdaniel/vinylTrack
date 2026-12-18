@@ -92,6 +92,72 @@ describe('updateAlbum — tracks', () => {
   });
 });
 
+// #168: the credits box, one line per person + role + detail.
+describe('updateAlbum — credits', () => {
+  const base = { id: 'a-1', title: 'Moanin' };
+  const current = {
+    tracks: [
+      { id: 't1', disc: 1, side: 'A', position: 'A1', title: 'Moanin’', lengthMs: null, notes: null },
+      { id: 't2', disc: 1, side: 'B', position: 'B1', title: 'Blues March', lengthMs: null, notes: null },
+    ],
+    credits: [{ id: 'c1', trackId: 't1', role: 'performer', detail: 'trumpet', creditedAs: 'L. Morgan', source: 'musicbrainz', artist: { id: 'm', name: 'Lee Morgan' } }],
+  };
+  const artists = [{ id: 'm', name: 'Lee Morgan' }, { id: 'l', name: 'Alfred Lion' }];
+  const backend = () => {
+    apiGet.mockImplementation(async (path: string) => (path === '/album/a-1' ? current : path === '/artist' ? artists : null));
+    apiPatch.mockResolvedValue({});
+  };
+
+  it('sends nothing, and reads nothing, when the text is what the form started with', async () => {
+    backend();
+    const text = 'Lee Morgan | performer | trumpet | A1';
+    await expect(updateAlbum(form({ ...base, credits: text, creditsOriginal: `${text}\n` }))).rejects.toThrow(/^REDIRECT \/album\/a-1$/);
+    expect(apiPatch.mock.calls[0]![1]).not.toHaveProperty('credits');
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+
+  it('sends the whole list when it changed, keeping what an unchanged line had', async () => {
+    backend();
+    await expect(updateAlbum(form({ ...base, credits: 'Lee Morgan | performer | trumpet | A1\nAlfred Lion | producer', creditsOriginal: 'Lee Morgan | performer | trumpet | A1' })))
+      .rejects.toThrow(/^REDIRECT \/album\/a-1$/);
+    expect(apiPatch.mock.calls[0]![1].credits).toEqual([
+      { artistId: 'm', role: 'performer', detail: 'trumpet', creditedAs: 'L. Morgan', source: 'musicbrainz', track: 0 },
+      { artistId: 'l', role: 'producer', detail: null, creditedAs: null, source: 'manual', track: null },
+    ]);
+  });
+
+  it('names tracks against the list this same save writes', async () => {
+    backend();
+    await expect(updateAlbum(form({ ...base, tracks: 'Disc 2\nC1 Late\nDisc 1\nA1 Early', tracksOriginal: 'A1 Moanin’', credits: 'Lee Morgan | performer | | C1', creditsOriginal: '' })))
+      .rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1].credits[0].track).toBe(1);
+  });
+
+  it('clears them with empty text', async () => {
+    backend();
+    await expect(updateAlbum(form({ ...base, credits: ' ', creditsOriginal: 'Lee Morgan | performer' }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1].credits).toEqual([]);
+  });
+
+  it('adds a + name as a new artist once, then credits it', async () => {
+    backend();
+    apiPost.mockResolvedValue({ id: 'cf', name: 'Curtis Fuller' });
+    await expect(updateAlbum(form({ ...base, credits: '+Curtis Fuller | performer | trombone | B1\n+curtis fuller | arranger', creditsOriginal: '' })))
+      .rejects.toThrow(/^REDIRECT \/album\/a-1$/);
+    expect(apiPost).toHaveBeenCalledTimes(1);
+    expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Curtis Fuller' });
+    expect(apiPatch.mock.calls[0]![1].credits.map((c: { artistId: string; track: number | null }) => [c.artistId, c.track])).toEqual([['cf', 1], ['cf', null]]);
+  });
+
+  it('sends a bad line back to the form, naming it, writing nothing', async () => {
+    backend();
+    await expect(updateAlbum(form({ ...base, credits: 'Lee Morgan | performer\nCurtis Fuller | performer', creditsOriginal: '' })))
+      .rejects.toThrow(/^REDIRECT \/album\/a-1\/edit\?error=credits-unknown-artist&line=2$/);
+    expect(apiPatch).not.toHaveBeenCalled();
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+});
+
 describe('deleteAlbum', () => {
   it('deletes and goes back to the collection', async () => {
     apiDelete.mockResolvedValue(null);

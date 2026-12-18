@@ -1,7 +1,8 @@
-import type { Album, Artist, Label, Track } from '@/lib/types';
+import type { Album, Artist, Credit, Label, Track } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
 import LabelPicker, { type CreateLabel } from './LabelPicker';
 import FormError from './FormError';
+import CreditsField from './CreditsField';
 import TracksField from './TracksField';
 
 type Action = (formData: FormData) => Promise<void>;
@@ -17,10 +18,12 @@ const FORMATS = ['LP', '45', '78', 'CD', 'cassette', 'mp3', 'flac'];
  * edit (the action sends null). Format is free text with suggestions, since
  * the schema leaves it open (LP | 45 | 78 | CD | mp3 | …).
  */
-export default function AlbumForm({ album, tracks, collectionId, artists, labels, action, createArtist, createLabel, submitLabel, error, messages }: {
+export default function AlbumForm({ album, tracks, credits, collectionId, artists, labels, action, createArtist, createLabel, submitLabel, error, messages }: {
   album?: Album;
   /** The album's track list (#167): with it, the form edits the whole list as text. */
   tracks?: Track[];
+  /** The album's credits (#168): with them, the form edits the whole list as text. */
+  credits?: Credit[];
   collectionId: string;
   artists: Pick<Artist, 'id' | 'name'>[];
   labels: Label[];
@@ -62,6 +65,7 @@ export default function AlbumForm({ album, tracks, collectionId, artists, labels
         <textarea name="notes" rows={2} defaultValue={album?.notes ?? ''} className={input} />
       </label>
       {tracks && <TracksField tracks={tracks} keepUnchanged />}
+      {credits && <CreditsField credits={credits} tracks={tracks ?? []} />}
       <button type="submit" className={`${primaryButton} self-start`}>{submitLabel}</button>
     </form>
   );

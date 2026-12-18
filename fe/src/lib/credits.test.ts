@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { personnel, trackWriters, type Personnel } from './credits';
+import { creditErrorMessages, formatCredits, parseCreditText, personnel, trackWriters, type Personnel } from './credits';
 import type { Credit, Track } from './types';
 
 const track = (id: string, position: string | null, title = id): Track =>
@@ -94,5 +94,92 @@ describe('trackWriters', () => {
     expect(w.get('b2')).toEqual([{ id: 'Harold Arlen', name: 'Harold Arlen' }, { id: 'Johnny Mercer', name: 'Johnny Mercer' }]);
     expect(w.get('a1')).toEqual([{ id: 'Bobby Timmons', name: 'Bobby Timmons' }]);
     expect(w.size).toBe(2);
+  });
+});
+
+describe('formatCredits', () => {
+  it('writes a line per person, role and detail, tracks by position', () => {
+    const text = formatCredits([
+      ...onEvery('Lee Morgan', 'trumpet', ['a1', 'a2']),
+      credit('Alfred Lion', 'producer', null, null),
+      credit('Bobby Timmons', 'composer', null, 'a1'),
+    ], tracks);
+    expect(text).toBe('Lee Morgan | performer | trumpet | A1, A2\nAlfred Lion | producer\nBobby Timmons | composer | | A1');
+  });
+
+  it('names a track with no position by its place, and keeps an album-wide line apart', () => {
+    const plain = [track('x', null, 'Intro'), track('y', null, 'Outro')];
+    expect(formatCredits([credit('Lee Morgan', 'performer', null, 'y'), credit('Lee Morgan', 'performer', null, null)], plain))
+      .toBe('Lee Morgan | performer | | #2\nLee Morgan | performer');
+  });
+
+  it('is empty for none', () => {
+    expect(formatCredits([], tracks)).toBe('');
+  });
+});
+
+describe('parseCreditText', () => {
+  const artists = [{ id: 'm', name: 'Lee Morgan' }, { id: 'l', name: 'Alfred Lion' }];
+  const refs = tracks.map(({ position, title }, i) => ({ position, title: i === 1 ? 'Are You Real?' : title }));
+  const parse = (text: string, extra: Partial<Parameters<typeof parseCreditText>[1]> = {}) =>
+    parseCreditText(text, { artists, tracks: refs, existing: [], ...extra });
+
+  it('reads one credit per track named, none for the whole album', () => {
+    expect(parse('lee morgan | Performer | trumpet | a1, B2\n\n  Alfred Lion|producer  ')).toEqual({ credits: [
+      { artistId: 'm', role: 'performer', detail: 'trumpet', creditedAs: null, source: 'manual', track: 0 },
+      { artistId: 'm', role: 'performer', detail: 'trumpet', creditedAs: null, source: 'manual', track: 3 },
+      { artistId: 'l', role: 'producer', detail: null, creditedAs: null, source: 'manual', track: null },
+    ] });
+  });
+
+  it('takes #N and a track title too', () => {
+    const got = parse('Lee Morgan | performer | | #3, are you real?');
+    expect('credits' in got && got.credits.map((c) => c.track)).toEqual([2, 1]);
+  });
+
+  it('keeps an existing credit’s printed name and source', () => {
+    const existing = [{ ...credit('Lee Morgan', 'performer', 'trumpet', 'a1', 'L. Morgan'), artist: { id: 'm', name: 'Lee Morgan' } }];
+    const got = parse('Lee Morgan | performer | trumpet | A1\nLee Morgan | performer | flugelhorn', { existing });
+    expect('credits' in got && got.credits.map((c) => [c.creditedAs, c.source])).toEqual([['L. Morgan', 'musicbrainz'], [null, 'manual']]);
+  });
+
+  it('picks the one already credited when two artists share a name, else refuses', () => {
+    const twins = [...artists, { id: 'm2', name: 'Lee Morgan' }];
+    const existing = [{ ...credit('x', 'performer', null, null), artist: { id: 'm2', name: 'Lee Morgan' } }];
+    const got = parse('Lee Morgan | performer', { artists: twins, existing });
+    expect('credits' in got && got.credits[0]).toMatchObject({ artistId: 'm2' });
+    expect(parse('Lee Morgan | performer', { artists: twins })).toEqual({ error: 'ambiguous-artist', line: 1 });
+  });
+
+  it('a + before a name we lack asks for a new artist; one we have is just that artist', () => {
+    expect(parse('+Curtis Fuller | performer | trombone | B2\n+lee morgan | performer')).toEqual({ credits: [
+      { newArtist: 'Curtis Fuller', role: 'performer', detail: 'trombone', creditedAs: null, source: 'manual', track: 3 },
+      { artistId: 'm', role: 'performer', detail: null, creditedAs: null, source: 'manual', track: null },
+    ] });
+  });
+
+  it.each([
+    ['nobody by that name', 'Alfred Lion | producer\nCurtis Fuller | performer', 'unknown-artist', 2],
+    ['no name', ' | producer', 'no-artist', 1],
+    ['a bare +', '+ | producer', 'no-artist', 1],
+    ['no role', 'Alfred Lion', 'bad-role', 1],
+    ['an unknown role', 'Alfred Lion | singer', 'bad-role', 1],
+    ['a track the album lacks', 'Alfred Lion | producer | | C9', 'unknown-track', 1],
+  ])('refuses %s, naming the line', (_case, text, error, line) => {
+    expect(parse(text)).toEqual({ error, line });
+  });
+
+  it('round-trips what formatCredits wrote', () => {
+    const credits = [...onEvery('Lee Morgan', 'trumpet', ['a1', 'b2']), credit('Alfred Lion', 'producer', null, null)]
+      .map((c) => ({ ...c, artist: c.artist.name === 'Lee Morgan' ? artists[0]! : artists[1]!, source: 'manual' as const }));
+    const got = parse(formatCredits(credits, tracks));
+    expect('credits' in got && got.credits.map((c) => ['artistId' in c && c.artistId, c.track])).toEqual([['m', 0], ['m', 3], ['l', null]]);
+  });
+});
+
+describe('creditErrorMessages', () => {
+  it('names the line, reading it only as digits', () => {
+    expect(creditErrorMessages('4')['credits-unknown-artist']).toMatch(/Credit line 4 .*Put \+ before the name/);
+    expect(creditErrorMessages('<b>')['credits-unknown-artist']).not.toContain('<b>');
   });
 });

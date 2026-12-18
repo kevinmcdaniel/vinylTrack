@@ -4,6 +4,7 @@ import { apiGet, ApiError } from '@/lib/api';
 import type { AlbumDetail, Artist, Label } from '@/lib/types';
 import AlbumForm from '@/ui/AlbumForm';
 import { createArtist, createLabelInline, deleteAlbum, updateAlbum } from '../../actions';
+import { creditErrorMessages } from '@/lib/credits';
 import { trackErrorMessages } from '@/lib/tracks';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,7 @@ export default async function EditAlbumPage({ params, searchParams }: Props) {
       <AlbumForm
         album={album}
         tracks={album.tracks ?? []}
+        credits={album.credits ?? []}
         collectionId={album.collectionId}
         artists={artists}
         labels={labels}
@@ -55,7 +57,7 @@ export default async function EditAlbumPage({ params, searchParams }: Props) {
         createLabel={createLabelInline}
         submitLabel="Save"
         error={typeof error === 'string' ? error : undefined}
-        messages={{ ...MESSAGES, ...trackErrorMessages(line) }}
+        messages={{ ...MESSAGES, ...trackErrorMessages(line), ...creditErrorMessages(line) }}
       />
       <details className="rounded-xl border border-border bg-surface px-3 py-2">
         <summary className="cursor-pointer text-sm text-primary underline">Delete album</summary>
