@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ConflictError, NotFoundError, ValidationError } from '../common/errorHandler.js';
+import { catalogKey } from '../common/catalog.js';
 import { routeParam } from '../common/utils.js';
 import {
   listLabelsService,
@@ -7,6 +8,8 @@ import {
   createLabelService,
   updateLabelService,
   deleteLabelService,
+  addAbbreviationService,
+  removeAbbreviationService,
 } from '../service/label.js';
 
 const isPrismaError = (error: unknown, code: string): boolean =>
@@ -69,6 +72,36 @@ export const deleteLabel = async (req: Request, res: Response, next: NextFunctio
   } catch (error) {
     // Backstop for an album put on the label between the count and the delete.
     if (isPrismaError(error, 'P2003')) return next(new ConflictError('Label is still used by an album.'));
+    next(error);
+  }
+};
+
+export const addAbbreviation = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = routeParam(req.params.id);
+    const abbreviation = ((req.body ?? {}) as { abbreviation?: string }).abbreviation?.trim();
+    // Nothing left once spaces and dashes go: it could never match a catalog number.
+    if (!abbreviation || !catalogKey(abbreviation)) throw new ValidationError('abbreviation is required.');
+    if (!(await getLabelService(id))) throw new NotFoundError(`Label id:${id} not found.`);
+    const record = await addAbbreviationService(id, abbreviation);
+    res.status(201).json({ message: 'Abbreviation added', data: record, status: 201 });
+  } catch (error) {
+    // Backstop for the same abbreviation added twice at once.
+    if (isPrismaError(error, 'P2002')) return next(new ConflictError('That label already has that abbreviation.'));
+    // Or the label deleted between the check and the insert.
+    if (isPrismaError(error, 'P2003')) return next(new NotFoundError('Label not found.'));
+    next(error);
+  }
+};
+
+export const removeAbbreviation = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const [id, abbreviationId] = [routeParam(req.params.id), routeParam(req.params.abbreviationId)];
+    if (!(await removeAbbreviationService(id, abbreviationId))) {
+      throw new NotFoundError(`Abbreviation id:${abbreviationId} not found on label id:${id}.`);
+    }
+    res.json({ message: 'Abbreviation removed', data: null, status: 200 });
+  } catch (error) {
     next(error);
   }
 };

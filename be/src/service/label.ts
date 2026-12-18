@@ -1,5 +1,6 @@
 import { prisma } from '../database.js';
 import { ConflictError } from '../common/errorHandler.js';
+import { catalogKey } from '../common/catalog.js';
 
 // Record labels (#164). Global and unscoped like `source` and `artist`, so the
 // family shares one list. A label's own writes touch its name only; its
@@ -47,3 +48,20 @@ export const deleteLabelService = async (id: string) =>
     if (albums) throw new ConflictError(`Label is still used by ${albums} ${albums === 1 ? 'album' : 'albums'}.`);
     return tx.label.delete({ where: { id } });
   });
+
+// One abbreviation per call (#164). Kept as typed (trimmed); compared by
+// catalogKey, so `bst` or `B-ST` is the same as `BST` on one label. Two labels
+// may share one.
+export const addAbbreviationService = async (labelId: string, abbreviation: string) => {
+  const key = catalogKey(abbreviation);
+  const existing = await prisma.label_abbreviation.findMany({ where: { labelId }, select: { abbreviation: true } });
+  if (existing.some((row) => catalogKey(row.abbreviation) === key)) {
+    throw new ConflictError(`That label already has ${abbreviation}.`);
+  }
+  return prisma.label_abbreviation.create({ data: { labelId, abbreviation }, select: { id: true, abbreviation: true } });
+};
+
+// Scoped to the label in the URL: another label's abbreviation is not found.
+// Returns how many went, 0 or 1.
+export const removeAbbreviationService = async (labelId: string, abbreviationId: string) =>
+  (await prisma.label_abbreviation.deleteMany({ where: { id: abbreviationId, labelId } })).count;
