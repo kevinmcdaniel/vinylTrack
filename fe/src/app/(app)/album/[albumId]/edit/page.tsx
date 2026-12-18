@@ -13,6 +13,16 @@ const MESSAGES = {
   'not-found': 'That album no longer exists.',
 };
 
+// A track line's number (#167) is the only thing read back from the URL, and
+// only as digits.
+const trackMessages = (line: string | string[] | undefined) => {
+  const n = typeof line === 'string' && /^\d{1,4}$/.test(line) ? line : null;
+  return {
+    'tracks-no-title': n ? `Track line ${n} has no title. Every line needs one; the position and length are optional.` : 'A track line has no title.',
+    'tracks-too-many': 'An album can have at most 200 tracks.',
+  };
+};
+
 type Props = {
   params: Promise<{ albumId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -20,7 +30,7 @@ type Props = {
 
 /** Edit or delete an album (#102). Delete sits behind its own disclosure. */
 export default async function EditAlbumPage({ params, searchParams }: Props) {
-  const [{ albumId }, { error }] = await Promise.all([params, searchParams]);
+  const [{ albumId }, { error, line }] = await Promise.all([params, searchParams]);
   let album: AlbumDetail;
   let artists: Artist[];
   let labels: Label[];
@@ -45,6 +55,7 @@ export default async function EditAlbumPage({ params, searchParams }: Props) {
       </div>
       <AlbumForm
         album={album}
+        tracks={album.tracks ?? []}
         collectionId={album.collectionId}
         artists={artists}
         labels={labels}
@@ -53,7 +64,7 @@ export default async function EditAlbumPage({ params, searchParams }: Props) {
         createLabel={createLabelInline}
         submitLabel="Save"
         error={typeof error === 'string' ? error : undefined}
-        messages={MESSAGES}
+        messages={{ ...MESSAGES, ...trackMessages(line) }}
       />
       <details className="rounded-xl border border-border bg-surface px-3 py-2">
         <summary className="cursor-pointer text-sm text-primary underline">Delete album</summary>

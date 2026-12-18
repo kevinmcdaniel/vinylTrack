@@ -1,4 +1,5 @@
-import type { Album, Artist, Label } from '@/lib/types';
+import { formatTracks } from '@/lib/tracks';
+import type { Album, Artist, Label, Track } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
 import LabelPicker, { type CreateLabel } from './LabelPicker';
 import FormError from './FormError';
@@ -16,8 +17,10 @@ const FORMATS = ['LP', '45', '78', 'CD', 'cassette', 'mp3', 'flac'];
  * edit (the action sends null). Format is free text with suggestions, since
  * the schema leaves it open (LP | 45 | 78 | CD | mp3 | …).
  */
-export default function AlbumForm({ album, collectionId, artists, labels, action, createArtist, createLabel, submitLabel, error, messages }: {
+export default function AlbumForm({ album, tracks, collectionId, artists, labels, action, createArtist, createLabel, submitLabel, error, messages }: {
   album?: Album;
+  /** The album's track list (#167): with it, the form edits the whole list as text. */
+  tracks?: Track[];
   collectionId: string;
   artists: Pick<Artist, 'id' | 'name'>[];
   labels: Label[];
@@ -58,7 +61,25 @@ export default function AlbumForm({ album, collectionId, artists, labels, action
         Notes
         <textarea name="notes" rows={2} defaultValue={album?.notes ?? ''} className={input} />
       </label>
+      {tracks && <TracksField tracks={tracks} />}
       <button type="submit" className={`${primaryButton} self-start`}>{submitLabel}</button>
     </form>
+  );
+}
+
+/**
+ * The track list as text (#167), one track per line, read by the server
+ * action, so it works before JS loads. Saving replaces the whole list.
+ */
+export function TracksField({ tracks }: { tracks: Pick<Track, 'disc' | 'position' | 'title' | 'lengthMs' | 'notes'>[] }) {
+  return (
+    <label className={label}>
+      Tracks
+      <textarea name="tracks" rows={Math.min(Math.max(tracks.length + 1, 4), 16)} defaultValue={formatTracks(tracks)}
+        className={`${input} font-mono`} spellCheck={false} />
+      <span className="text-xs text-text-muted">
+        One per line: <code>A1 Moanin’ 9:35</code>. A <code>Disc 2</code> line starts the next disc; notes go after <code>|</code>.
+      </span>
+    </label>
   );
 }

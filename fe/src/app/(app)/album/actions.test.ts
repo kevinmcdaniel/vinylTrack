@@ -43,6 +43,34 @@ describe('updateAlbum', () => {
   });
 });
 
+// #167: the track list, as one-per-line text, replaces the album's whole list.
+describe('updateAlbum — tracks', () => {
+  const base = { id: 'a-1', title: 'Moanin' };
+
+  it('sends the parsed tracks when the form has the field', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateAlbum(form({ ...base, tracks: "A1 Moanin' 9:35\nB1 Blues March" }))).rejects.toThrow(/^REDIRECT \/album\/a-1$/);
+    expect(apiPatch.mock.calls[0]![1].tracks).toEqual([
+      { disc: 1, side: 'A', position: 'A1', title: "Moanin'", lengthMs: 575000, notes: null },
+      { disc: 1, side: 'B', position: 'B1', title: 'Blues March', lengthMs: null, notes: null },
+    ]);
+  });
+
+  it('clears them with empty text, and leaves them alone without the field', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateAlbum(form({ ...base, tracks: '  ' }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1].tracks).toEqual([]);
+    await expect(updateAlbum(form(base))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[1]![1]).not.toHaveProperty('tracks');
+  });
+
+  it('sends a line with no title back to the form, naming the line, without saving', async () => {
+    await expect(updateAlbum(form({ ...base, tracks: 'A1 Moanin\nA2 4:50' })))
+      .rejects.toThrow(/^REDIRECT \/album\/a-1\/edit\?error=tracks-no-title&line=2$/);
+    expect(apiPatch).not.toHaveBeenCalled();
+  });
+});
+
 describe('deleteAlbum', () => {
   it('deletes and goes back to the collection', async () => {
     apiDelete.mockResolvedValue(null);

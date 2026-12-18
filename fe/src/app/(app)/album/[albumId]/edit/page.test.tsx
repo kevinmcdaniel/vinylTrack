@@ -36,9 +36,9 @@ const signedIn = (routes: Record<string, () => Response> = {}) => {
     return reply(404);
   });
 };
-const html = async (error?: string) => renderToStaticMarkup(await EditAlbumPage({
+const html = async (error?: string, extra: Record<string, string> = {}) => renderToStaticMarkup(await EditAlbumPage({
   params: Promise.resolve({ albumId: 'a-1' }),
-  searchParams: Promise.resolve(error ? { error } : {}),
+  searchParams: Promise.resolve(error ? { error, ...extra } : extra),
 }));
 
 describe('/album/[id]/edit', () => {
@@ -84,5 +84,42 @@ describe('/album/[id]/edit — label and catalog number (#164)', () => {
     const out = await html();
     expect(out).toContain('name="catalogNumber" value="CL 1355"');
     expect(out).toContain('name="labelId" checked="" value="l-col"');
+  });
+});
+
+// #167: the track list as one-per-line text.
+describe('/album/[id]/edit — tracks', () => {
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('fills the Tracks box with the album’s tracks, one per line', async () => {
+    signedIn({ '/api/album/a-1': () => reply(200, { ...album, tracks: [
+      { id: 't1', disc: 1, side: 'A', position: 'A1', title: 'So What', lengthMs: 562000, notes: null },
+      { id: 't2', disc: 1, side: 'B', position: 'B1', title: 'All Blues', lengthMs: null, notes: 'take 1' },
+    ] }) });
+    const out = await html();
+    expect(out).toMatch(/<textarea name="tracks"[^>]*>A1 So What 9:22\nB1 All Blues \| take 1<\/textarea>/);
+  });
+
+  it('shows an empty Tracks box for an album with none', async () => {
+    signedIn();
+    expect(await html()).toMatch(/<textarea name="tracks"[^>]*><\/textarea>/);
+  });
+
+  it('names the track line that has no title', async () => {
+    signedIn();
+    expect(await html('tracks-no-title', { line: '2' })).toContain('Track line 2 has no title');
+  });
+
+  it('says how many tracks fit', async () => {
+    signedIn();
+    expect(await html('tracks-too-many', { line: '201' })).toContain('at most 200 tracks');
+  });
+
+  it('ignores a line that is not a number', async () => {
+    signedIn();
+    const out = await html('tracks-no-title', { line: '<b>x</b>' });
+    expect(out).toContain('A track line has no title');
+    expect(out).not.toContain('<b>x</b>');
   });
 });
