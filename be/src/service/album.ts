@@ -130,6 +130,8 @@ export type NewAlbum = LabelFields & {
   notes?: string;
   coverImageUrl?: string;
   artistIds?: string[];
+  musicbrainzReleaseId?: string | null;
+  barcode?: string | null;
 };
 
 // One album insert for every path that makes one (#123): plain create, found-it
@@ -214,6 +216,8 @@ export const updateAlbumService = async (
     notes?: string;
     coverImageUrl?: string;
     artistIds?: string[];
+    musicbrainzReleaseId?: string | null;
+    barcode?: string | null;
   },
 ) => {
   const { artistIds, labelId, catalogNumber, ...albumData } = data;
