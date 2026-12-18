@@ -24,8 +24,10 @@ export const searchMusicbrainz = async (req: Request, res: Response, next: NextF
       if (!label) throw new ValidationError('labelId does not exist.');
       labelName = label.name;
     }
-    const { searchedBy, candidates } = await searchReleasesService({ labelName, catalogNumber, barcode, artist, title });
-    res.json({ message: 'MusicBrainz candidates', data: candidates, searchedBy, status: 200 });
+    // An object, not a bare list: which attempt found them is part of the
+    // answer ("nothing on that catalog number; these match the title").
+    const result = await searchReleasesService({ labelName, catalogNumber, barcode, artist, title });
+    res.json({ message: 'MusicBrainz candidates', data: result, status: 200 });
   } catch (error) {
     next(error);
   }

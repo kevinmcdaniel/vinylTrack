@@ -64,9 +64,9 @@ describe('GET /api/lookup/musicbrainz/search', () => {
     expect(get).toHaveBeenCalledTimes(1);
     expect(get.mock.calls[0]![0]).toBe('release');
     expect(queryOf(0)).toBe(`catno:"BLP 4003" AND label:"${BLUE_NOTE.toUpperCase()}"`);
-    expect(res.body.searchedBy).toBe('catalog-number');
-    expect(res.body.data).toHaveLength(3);
-    expect(res.body.data[0]).toMatchObject({ musicbrainzReleaseId: LP, labels: [{ name: BLUE_NOTE, catalogNumber: 'BLP 4003' }] });
+    expect(res.body.data.searchedBy).toBe('catalog-number');
+    expect(res.body.data.candidates).toHaveLength(3);
+    expect(res.body.data.candidates[0]).toMatchObject({ musicbrainzReleaseId: LP, labels: [{ name: BLUE_NOTE, catalogNumber: 'BLP 4003' }] });
   });
 
   it('searches a catalog number alone when no label is given', async () => {
@@ -83,14 +83,14 @@ describe('GET /api/lookup/musicbrainz/search', () => {
       'barcode:"753088400360"',
       'release:"Moanin" AND artist:"Art Blakey"',
     ]);
-    expect(res.body.searchedBy).toBe('artist-title');
+    expect(res.body.data.searchedBy).toBe('artist-title');
   });
 
   it('answers an empty list, never null, when nothing is found', async () => {
     get.mockResolvedValue({ releases: [] });
     const res = await search('title=Nothing%20Like%20It');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ data: [], searchedBy: null });
+    expect(res.body.data).toEqual({ searchedBy: null, candidates: [] });
   });
 
   it.each([
