@@ -78,6 +78,11 @@ describe('/album/[id]', () => {
     const out = renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve({ added: 'other' }) }));
     expect(out).not.toContain('Added');
   });
+
+  it('confirms a MusicBrainz lookup was applied (#16)', async () => {
+    const out = renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve({ 'looked-up': '1' }) }));
+    expect(out).toMatch(/role="status"[^>]*>[^<]*Updated from MusicBrainz/);
+  });
 });
 
 // #164: label and catalog number, two separate fields, shown together when set.

@@ -1,0 +1,101 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { stubAppEnv } from '@/tests/env';
+
+// The confirm screen for one MusicBrainz match (#16): each differing field
+// beside the album's own, with a checkbox; blanks start ticked.
+
+const auth = vi.fn();
+vi.mock('@/auth', () => ({ auth: () => auth() }));
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn((url: string) => { throw new Error(`REDIRECT ${url}`); }),
+  notFound: vi.fn(() => { throw new Error('NOT_FOUND'); }),
+}));
+
+const { default: ConfirmLookupPage } = await import('./page');
+
+const MB = '68cf83c9-3f68-4af2-9edd-37f22d5da600';
+const reply = (status: number, data: unknown = null) =>
+  new Response(JSON.stringify({ data, status }), { status, headers: { 'content-type': 'application/json' } });
+const me = { id: 'u-1', email: 'kevin@example.com', name: 'Kevin', avatar: null, status: 'active', isAdmin: false };
+const album = {
+  id: 'a-1', collectionId: 'c1', title: 'Moanin', format: 'LP', year: null, genre: null, notes: null, coverImageUrl: null,
+  artists: [], collection: { id: 'c1', name: 'Vinyl', kind: 'physical' }, copies: [],
+  labelId: null, label: null, catalogNumber: null, musicbrainzReleaseId: null, barcode: null,
+};
+const release = {
+  musicbrainzReleaseId: MB, title: 'Art Blakey and The Jazz Messengers', artistCredit: 'Art Blakey and The Jazz Messengers',
+  year: 1958, format: 'LP', genre: 'Jazz', barcode: null, catalogNumber: 'BLP 4003',
+  label: { name: 'Blue Note', match: null },
+  artists: [{ name: 'Art Blakey & The Jazz Messengers', creditedAs: 'Art Blakey and The Jazz Messengers', musicbrainzId: 'mb-a', match: { id: 'ar-1', name: 'Art Blakey & The Jazz Messengers' } }],
+  coverImageUrl: `https://coverartarchive.org/release/${MB}/front-500`,
+};
+
+const signedIn = (releaseReply: () => Response = () => reply(200, release)) => {
+  auth.mockResolvedValue({ user: { id: 'u-1' } });
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const path = new URL(String(input)).pathname;
+    if (path.endsWith('/auth/me')) return reply(200, me);
+    if (path.endsWith('/album/a-1')) return reply(200, album);
+    if (path.endsWith(`/lookup/musicbrainz/release/${MB}`)) return releaseReply();
+    return reply(404);
+  });
+};
+const html = async (query: Record<string, string> = {}) => renderToStaticMarkup(await ConfirmLookupPage({
+  params: Promise.resolve({ albumId: 'a-1', releaseId: MB }),
+  searchParams: Promise.resolve(query),
+}));
+
+describe('/album/[id]/lookup/[releaseId]', () => {
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('ticks fields the album has blank and leaves the ones it has unticked', async () => {
+    signedIn();
+    const out = await html();
+    expect(out).toMatch(/<input type="checkbox" name="apply" checked="" value="year"\/>/);
+    expect(out).toMatch(/<input type="checkbox" name="apply" value="title"\/>/);
+    // Same format on both sides: nothing to offer.
+    expect(out).not.toContain('value="format"');
+  });
+
+  it('says what the label and artists would do', async () => {
+    signedIn();
+    const out = await html();
+    expect(out).toContain('will add Blue Note');
+    expect(out).toContain('matches Art Blakey &amp; The Jazz Messengers');
+  });
+
+  it('carries the incoming values for the action, artists in order', async () => {
+    signedIn();
+    const out = await html();
+    expect(out).toContain('name="albumId" value="a-1"');
+    expect(out).toContain(`name="musicbrainzReleaseId" value="${MB}"`);
+    expect(out).toContain('name="in_year" value="1958"');
+    expect(out).toContain('name="in_labelName" value="Blue Note"');
+    expect(out).toContain('name="in_labelId" value=""');
+    expect(out).toContain('name="in_artistName" value="Art Blakey &amp; The Jazz Messengers"');
+    expect(out).toContain('name="in_artistId" value="ar-1"');
+  });
+
+  it('shows the incoming cover', async () => {
+    signedIn();
+    expect(await html()).toContain(`src="https://coverartarchive.org/release/${MB}/front-500"`);
+  });
+
+  it('explains a refusal from the last try', async () => {
+    signedIn();
+    expect(await html({ error: 'nothing' })).toMatch(/Tick at least one field/);
+  });
+
+  it('404s a release MusicBrainz doesn’t have', async () => {
+    signedIn(() => reply(404));
+    await expect(html()).rejects.toThrow('NOT_FOUND');
+  });
+
+  it('says MusicBrainz is busy on a 503', async () => {
+    signedIn(() => reply(503));
+    expect(await html()).toMatch(/MusicBrainz is busy/);
+  });
+});

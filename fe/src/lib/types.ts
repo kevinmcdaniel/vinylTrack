@@ -35,6 +35,9 @@ export type Album = {
   labelId?: string | null;
   label?: { id: string; name: string } | null;
   catalogNumber?: string | null;
+  /** Filled by a confirmed MusicBrainz lookup (#16); barcode as printed. */
+  musicbrainzReleaseId?: string | null;
+  barcode?: string | null;
 };
 
 /**
@@ -154,3 +157,34 @@ export type WorkloadHealth = {
 
 /** GET /api/admin/health (#90). */
 export type AdminHealth = { be: WorkloadHealth; db: WorkloadHealth; mailer: WorkloadHealth };
+
+/** GET /api/lookup/musicbrainz/search (#16): which attempt found them, and the candidates. */
+export type LookupSearchedBy = 'catalog-number' | 'barcode' | 'artist-title';
+export type LookupCandidate = {
+  musicbrainzReleaseId: string;
+  title: string;
+  artistCredit: string;
+  date: string | null;
+  country: string | null;
+  format: string | null;
+  labels: { name: string; catalogNumber: string | null }[];
+  barcode: string | null;
+  trackCount: number;
+  coverThumbUrl: string;
+};
+export type LookupSearch = { searchedBy: LookupSearchedBy | null; candidates: LookupCandidate[] };
+
+/** GET /api/lookup/musicbrainz/release/:id (#16): album fields, with the label and artists of ours they match, if any. */
+export type LookupRelease = {
+  musicbrainzReleaseId: string;
+  title: string;
+  artistCredit: string;
+  year: number | null;
+  format: string | null;
+  genre: string | null;
+  barcode: string | null;
+  catalogNumber: string | null;
+  label: { name: string; match: { id: string; name: string } | null } | null;
+  artists: { name: string; creditedAs: string; musicbrainzId: string; match: { id: string; name: string } | null }[];
+  coverImageUrl: string | null;
+};
