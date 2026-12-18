@@ -1,0 +1,168 @@
+{
+  "created": "2026-12-18T18:46:06.673Z",
+  "count": 3,
+  "offset": 0,
+  "releases": [
+    {
+      "id": "68cf83c9-3f68-4af2-9edd-37f22d5da600",
+      "score": 100,
+      "title": "Art Blakey and The Jazz Messengers",
+      "status": "Official",
+      "date": "1958",
+      "country": "US",
+      "track-count": 6,
+      "media": [
+        {
+          "id": "71714527-6ed4-34ef-8b90-7c5932c0eb66",
+          "format": "12\" Vinyl",
+          "disc-count": 0,
+          "track-count": 6
+        }
+      ],
+      "label-info": [
+        {
+          "catalog-number": "BLP 4003",
+          "label": {
+            "id": "713c4a95-6616-442b-9cf6-14e1ddfd5946",
+            "name": "Blue Note"
+          }
+        }
+      ],
+      "artist-credit": [
+        {
+          "name": "Art Blakey and The Jazz Messengers",
+          "joinphrase": "",
+          "artist": {
+            "id": "209ddf15-ee0a-41a1-a1f5-6f4c0409d2ee",
+            "name": "Art Blakey & The Jazz Messengers",
+            "sort-name": "Blakey, Art & The Jazz Messengers"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "e809b0f3-5683-3248-b39a-e7ee8e86d2d9",
+        "primary-type": "Album",
+        "title": "Moanin’"
+      }
+    },
+    {
+      "id": "8390c403-5f75-4b55-958d-9c39a76cc9d2",
+      "score": 71,
+      "title": "Moanin’",
+      "status": "Official",
+      "date": "2009-06-14",
+      "country": "US",
+      "track-count": 16,
+      "media": [
+        {
+          "id": "c1c01f78-9eca-31cd-8f06-5d7e4b9adda7",
+          "format": "Hybrid SACD (CD layer)",
+          "disc-count": 1,
+          "track-count": 8
+        },
+        {
+          "id": "07c3ccc0-f8e3-3520-9d88-ebfd55f15650",
+          "format": "Hybrid SACD (SACD layer, 2 channels)",
+          "disc-count": 0,
+          "track-count": 8
+        }
+      ],
+      "label-info": [
+        {
+          "catalog-number": "BLP-4003",
+          "label": {
+            "id": "713c4a95-6616-442b-9cf6-14e1ddfd5946",
+            "name": "Blue Note"
+          }
+        },
+        {
+          "catalog-number": "CBNJ-84003-SA",
+          "label": {
+            "id": "fbc379e0-b926-4bfa-94ef-96753c397654",
+            "name": "Analogue Productions"
+          }
+        }
+      ],
+      "artist-credit": [
+        {
+          "name": "Art Blakey and The Jazz Messengers",
+          "joinphrase": "",
+          "artist": {
+            "id": "209ddf15-ee0a-41a1-a1f5-6f4c0409d2ee",
+            "name": "Art Blakey & The Jazz Messengers",
+            "sort-name": "Blakey, Art & The Jazz Messengers"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "e809b0f3-5683-3248-b39a-e7ee8e86d2d9",
+        "primary-type": "Album",
+        "title": "Moanin’"
+      },
+      "barcode": "753088400360"
+    },
+    {
+      "id": "48aa5b9f-dc69-468e-b7e0-34ddf35aa066",
+      "score": 45,
+      "title": "Moanin'",
+      "date": "2009-07-14",
+      "country": "US",
+      "track-count": 8,
+      "media": [
+        {
+          "id": "2cbef088-01f1-3324-bc03-736dc5a1db78",
+          "format": "SACD",
+          "disc-count": 0,
+          "track-count": 8
+        }
+      ],
+      "label-info": [
+        {
+          "catalog-number": "CDP 595324",
+          "label": {
+            "id": "713c4a95-6616-442b-9cf6-14e1ddfd5946",
+            "name": "Blue Note"
+          }
+        },
+        {
+          "catalog-number": "BLP-4003",
+          "label": {
+            "id": "713c4a95-6616-442b-9cf6-14e1ddfd5946",
+            "name": "Blue Note"
+          }
+        },
+        {
+          "catalog-number": "509996-97212-2-9",
+          "label": {
+            "id": "f6281082-8f72-437e-9814-942b1b30ccdd",
+            "name": "EMI Music Special Markets"
+          }
+        },
+        {
+          "catalog-number": "CBNJ 84003 SA",
+          "label": {
+            "id": "fbc379e0-b926-4bfa-94ef-96753c397654",
+            "name": "Analogue Productions"
+          }
+        }
+      ],
+      "artist-credit": [
+        {
+          "name": "Art Blakey And The Jazz Messengers",
+          "joinphrase": "",
+          "artist": {
+            "id": "209ddf15-ee0a-41a1-a1f5-6f4c0409d2ee",
+            "name": "Art Blakey & The Jazz Messengers",
+            "sort-name": "Blakey, Art & The Jazz Messengers"
+          }
+        }
+      ],
+      "release-group": {
+        "id": "e809b0f3-5683-3248-b39a-e7ee8e86d2d9",
+        "primary-type": "Album",
+        "title": "Moanin’"
+      },
+      "barcode": "753088400360"
+    }
+  ]
+}
