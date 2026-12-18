@@ -55,6 +55,12 @@ The whole family shares one list of labels. To see it, fix a label's name, or ad
 
 An album's tracks show on its page, by side. To type or change them, open the album's **Edit** page and use the **Tracks** box: one track per line, like `A1 Moanin' 9:35`. The position and length are optional, but every line needs a title. A line saying `Disc 2` starts the next record of a set, and anything after ` | ` is a note. Saving replaces the whole list. New album on **Add copy** has the same box.
 
+### Personnel
+
+Who played on an album shows under **Personnel** on its page. The band is listed once; a track with someone extra, or without one of the band, gets its own line, like `B2: + Curtis Fuller — trombone`. Producers and engineers follow, and each song's writers sit on its track row. Every name opens that person's page, which lists what they led and what they appear on.
+
+To change them, use the **Credits** box on the album's **Edit** page: one line per person and job, like `Lee Morgan | performer | trumpet | A1, A2`. Leave the tracks off for the whole album. The jobs are performer, producer, engineer, composer, lyricist, arranger, conductor and other. A name has to be someone already in vinylTrack, so a typo is caught rather than saved; to add someone new, put `+` in front: `+Curtis Fuller | performer | trombone | B2`.
+
 ### Look it up on MusicBrainz
 
 Instead of typing everything in, open the album's **Edit** page and tap **Look up on MusicBrainz**. It searches with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
