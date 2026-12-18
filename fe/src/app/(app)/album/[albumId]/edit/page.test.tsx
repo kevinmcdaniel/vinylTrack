@@ -101,6 +101,13 @@ describe('/album/[id]/edit — tracks', () => {
     expect(out).toMatch(/<textarea name="tracks"[^>]*>A1 So What 9:22\nB1 All Blues \| take 1<\/textarea>/);
   });
 
+  it('carries the text it started with, so an unchanged list is not sent back', async () => {
+    signedIn({ '/api/album/a-1': () => reply(200, { ...album, tracks: [
+      { id: 't1', disc: 1, side: 'A', position: 'A1', title: 'So What', lengthMs: 562123, notes: null },
+    ] }) });
+    expect(await html()).toContain('<input type="hidden" name="tracksOriginal" value="A1 So What 9:22"/>');
+  });
+
   it('shows an empty Tracks box for an album with none', async () => {
     signedIn();
     expect(await html()).toMatch(/<textarea name="tracks"[^>]*><\/textarea>/);

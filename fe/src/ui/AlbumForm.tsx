@@ -61,7 +61,7 @@ export default function AlbumForm({ album, tracks, collectionId, artists, labels
         Notes
         <textarea name="notes" rows={2} defaultValue={album?.notes ?? ''} className={input} />
       </label>
-      {tracks && <TracksField tracks={tracks} />}
+      {tracks && <TracksField tracks={tracks} keepUnchanged />}
       <button type="submit" className={`${primaryButton} self-start`}>{submitLabel}</button>
     </form>
   );

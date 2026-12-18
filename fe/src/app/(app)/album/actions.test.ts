@@ -64,6 +64,27 @@ describe('updateAlbum — tracks', () => {
     expect(apiPatch.mock.calls[1]![1]).not.toHaveProperty('tracks');
   });
 
+  // Text rounds lengths to the second and can't hold every title, so saving
+  // another field must not send the tracks back rewritten.
+  it('sends no tracks when the text is what the form started with', async () => {
+    apiPatch.mockResolvedValue({});
+    const text = "A1 Moanin' 9:35\nB1 A | B";
+    await expect(updateAlbum(form({ ...base, tracks: text, tracksOriginal: text }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1]).not.toHaveProperty('tracks');
+  });
+
+  it('ignores line-ending and trailing-space differences when comparing', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateAlbum(form({ ...base, tracks: "A1 Moanin' 9:35\r\nB1 Blues  \n", tracksOriginal: "A1 Moanin' 9:35\nB1 Blues" }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1]).not.toHaveProperty('tracks');
+  });
+
+  it('sends them when the text changed', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateAlbum(form({ ...base, tracks: "A1 Moanin' 9:36", tracksOriginal: "A1 Moanin' 9:35" }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1].tracks).toHaveLength(1);
+  });
+
   it('sends a line with no title back to the form, naming the line, without saving', async () => {
     await expect(updateAlbum(form({ ...base, tracks: 'A1 Moanin\nA2 4:50' })))
       .rejects.toThrow(/^REDIRECT \/album\/a-1\/edit\?error=tracks-no-title&line=2$/);
