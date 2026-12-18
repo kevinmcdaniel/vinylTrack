@@ -22,6 +22,7 @@ const release: LookupRelease = {
   label: { name: 'Blue Note', match: { id: 'l-bn', name: 'Blue Note' } },
   artists: [{ name: 'Art Blakey & The Jazz Messengers', creditedAs: 'Art Blakey and The Jazz Messengers', musicbrainzId: 'mb-a', match: null }],
   coverImageUrl: 'https://coverartarchive.org/release/68cf83c9-3f68-4af2-9edd-37f22d5da600/front-500',
+  tracks: [],
 };
 
 describe('lookupQuery', () => {

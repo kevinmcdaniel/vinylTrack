@@ -99,9 +99,22 @@ export type LocationCopy = Copy & {
 };
 
 /** GET /api/album/:id — adds the owning collection and every owned copy. */
+/** One track on an album (#167), in the album's order. */
+export type Track = {
+  id: string;
+  disc: number;
+  side: string | null;
+  position: string | null;
+  title: string;
+  lengthMs: number | null;
+  notes: string | null;
+};
+
 export type AlbumDetail = Album & {
   collection: CollectionRef & { kind: string };
   copies: Copy[];
+  /** Ordered by disc, then the order written (#167). Only the album read has them. */
+  tracks: Track[];
 };
 
 /**
@@ -187,4 +200,6 @@ export type LookupRelease = {
   label: { name: string; match: { id: string; name: string } | null } | null;
   artists: { name: string; creditedAs: string; musicbrainzId: string; match: { id: string; name: string } | null }[];
   coverImageUrl: string | null;
+  /** MusicBrainz's track list (#167); no id or notes until saved. */
+  tracks: Omit<Track, 'id' | 'notes'>[];
 };
