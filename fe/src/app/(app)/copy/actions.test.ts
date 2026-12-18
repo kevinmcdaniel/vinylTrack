@@ -188,6 +188,27 @@ describe('addCopy', () => {
     });
   });
 
+  it('sends a new album’s label and catalog number as two fields (#164)', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-11', albumId: 'a-new' });
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Blue', labelId: 'l-1', catalogNumber: ' CS 9914 ' })))
+      .rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1].album).toMatchObject({ labelId: 'l-1', catalogNumber: 'CS 9914' });
+  });
+
+  it('leaves out a blank label or catalog number on a new album', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-12', albumId: 'a-new' });
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Blue', labelId: '', catalogNumber: '' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1].album).not.toHaveProperty('labelId');
+    expect(apiPost.mock.calls[0]![1].album).not.toHaveProperty('catalogNumber');
+  });
+
+  it('ignores the new half’s label and catalog number for an existing album', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-13', albumId: 'a-1' });
+    await expect(addCopy(form({ ...copyFields, albumMode: 'existing', albumId: 'a-1', labelId: 'l-1', catalogNumber: 'CS 1' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1]).not.toHaveProperty('labelId');
+    expect(apiPost.mock.calls[0]![1]).not.toHaveProperty('catalogNumber');
+  });
+
   it.each([
     ['existing with no album picked', { albumMode: 'existing' }, 'pick-album', ''],
     ['new with no title', { albumMode: 'new', albumTitle: '  ' }, 'title', '&mode=new'],

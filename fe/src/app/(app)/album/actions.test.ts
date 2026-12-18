@@ -12,9 +12,11 @@ vi.mock('@/lib/api', () => ({
   apiPost: (...a: unknown[]) => apiPost(...a),
   apiPatch: (...a: unknown[]) => apiPatch(...a),
   apiDelete: (...a: unknown[]) => apiDelete(...a),
+  apiGet: (...a: unknown[]) => apiGet(...a),
 }));
 
-const { updateAlbum, deleteAlbum, createArtist } = await import('./actions');
+const apiGet = vi.fn();
+const { updateAlbum, deleteAlbum, createArtist, createLabelInline } = await import('./actions');
 
 const form = (fields: Record<string, string | string[]>) => {
   const f = new FormData();
@@ -22,7 +24,7 @@ const form = (fields: Record<string, string | string[]>) => {
   return f;
 };
 
-afterEach(() => { apiPost.mockReset(); apiPatch.mockReset(); apiDelete.mockReset(); });
+afterEach(() => { apiPost.mockReset(); apiPatch.mockReset(); apiDelete.mockReset(); apiGet.mockReset(); });
 
 describe('updateAlbum', () => {
   // Blank means "clear it": null, not omitted, or an edit could never remove a value.
@@ -65,5 +67,59 @@ describe('createArtist', () => {
   it('answers a refusal with its code, never the BE message', async () => {
     apiPost.mockRejectedValue(new ApiError(406, '<b>name</b> is required.'));
     await expect(createArtist('')).resolves.toEqual({ error: 'invalid' });
+  });
+});
+
+// #164: label and catalog number are separate fields; a blank one clears just itself.
+describe('updateAlbum — label and catalog number', () => {
+  it.each([
+    ['sends both', { labelId: 'l-1', catalogNumber: ' CS 9914 ' }, { labelId: 'l-1', catalogNumber: 'CS 9914' }],
+    ['clears each on its own', { labelId: '', catalogNumber: 'CS 1' }, { labelId: null, catalogNumber: 'CS 1' }],
+    ['clears the number alone', { labelId: 'l-1', catalogNumber: '' }, { labelId: 'l-1', catalogNumber: null }],
+  ])('%s', async (_case, fields, expected) => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateAlbum(form({ id: 'a-1', title: 't', ...fields }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1]).toMatchObject(expected);
+  });
+
+  it('leaves both alone when the form has neither field', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateAlbum(form({ id: 'a-1', title: 't' }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1]).not.toHaveProperty('labelId');
+    expect(apiPatch.mock.calls[0]![1]).not.toHaveProperty('catalogNumber');
+  });
+});
+
+describe('createLabelInline', () => {
+  const columbia = { id: 'l-1', name: 'Columbia', abbreviations: [] };
+
+  it('creates the label, then adds its abbreviation, and answers with the label', async () => {
+    apiPost.mockResolvedValueOnce(columbia).mockResolvedValueOnce({ id: 'ab-1', abbreviation: 'CS' });
+    await expect(createLabelInline({ name: ' Columbia ', abbreviation: ' CS ' }))
+      .resolves.toEqual({ label: { ...columbia, abbreviations: [{ id: 'ab-1', abbreviation: 'CS' }] } });
+    expect(apiPost.mock.calls).toEqual([['/label', { name: 'Columbia' }], ['/label/l-1/abbreviation', { abbreviation: 'CS' }]]);
+  });
+
+  it('makes one call when no abbreviation is given', async () => {
+    apiPost.mockResolvedValueOnce(columbia);
+    await expect(createLabelInline({ name: 'Columbia', abbreviation: ' ' })).resolves.toEqual({ label: columbia });
+    expect(apiPost).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands back the label already in the list on a 409, keeping its abbreviations', async () => {
+    const existing = { id: 'l-9', name: 'Columbia', abbreviations: [{ id: 'ab-9', abbreviation: 'CL' }] };
+    apiPost.mockRejectedValueOnce(new ApiError(409, 'dup')).mockRejectedValueOnce(new ApiError(409, 'has it'));
+    apiGet.mockResolvedValue([{ id: 'l-2', name: 'Capitol', abbreviations: [] }, existing]);
+    await expect(createLabelInline({ name: 'columbia', abbreviation: 'CL' })).resolves.toEqual({ label: existing });
+  });
+
+  it('keeps the new label when only its abbreviation is refused', async () => {
+    apiPost.mockResolvedValueOnce(columbia).mockRejectedValueOnce(new ApiError(406, 'blank'));
+    await expect(createLabelInline({ name: 'Columbia', abbreviation: '-' })).resolves.toEqual({ label: columbia });
+  });
+
+  it('answers a refused name with its code', async () => {
+    apiPost.mockRejectedValueOnce(new ApiError(406, 'x'));
+    await expect(createLabelInline({ name: ' ', abbreviation: '' })).resolves.toEqual({ error: 'invalid' });
   });
 });

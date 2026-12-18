@@ -112,6 +112,8 @@ export async function addCopy(formData: FormData) {
     const year = Number.parseInt(field(formData, 'year'), 10);
     if (Number.isFinite(year)) album.year = year;
     if (field(formData, 'albumNotes')) album.notes = field(formData, 'albumNotes');
+    // Two separate fields (#164), each sent only when filled in.
+    for (const name of ['labelId', 'catalogNumber']) if (field(formData, name)) album[name] = field(formData, name);
     album.artistIds = formData.getAll('artistIds').filter((v): v is string => typeof v === 'string' && v !== '');
   } else if (!field(formData, 'albumId')) {
     redirect(back('pick-album'));

@@ -30,6 +30,7 @@ const signedIn = () => {
     if (url.pathname.endsWith('/source')) return reply(200, [{ id: 's-1', type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' }]);
     if (url.pathname.endsWith('/owner')) return reply(200, owners);
     if (url.pathname.endsWith('/artist')) return reply(200, [{ id: 'ar-1', name: 'Miles Davis' }]);
+    if (url.pathname.endsWith('/label')) return reply(200, [{ id: 'l-col', name: 'Columbia', abbreviations: [] }]);
     if (url.pathname.endsWith('/location') && url.searchParams.get('collectionId') === 'c1') return reply(200, locations);
     if (url.pathname.endsWith('/album') && url.searchParams.get('collectionId') === 'c1') return reply(200, albums);
     return reply(404);
@@ -54,6 +55,14 @@ describe('/collection/[id]/copy/new', () => {
     expect(out).toContain('Basement');
     expect(out).toContain('Vinyl Vault, Austin, TX');
     expect(out).toMatch(/<option value="o-1" selected="">Kevin<\/option>/);
+  });
+
+  it('gives a new album a catalog number and a label picker with the family’s labels (#164)', async () => {
+    signedIn();
+    const out = await html('c1');
+    expect(out).toContain('name="catalogNumber"');
+    expect(out).toMatch(/name="labelId" value="l-col"/);
+    expect(out).toContain('Columbia');
   });
 
   it('has a separate GET form for searching without JS, and asks for nothing until you search', async () => {

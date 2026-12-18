@@ -1,5 +1,6 @@
-import type { Album, Artist } from '@/lib/types';
+import type { Album, Artist, Label } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
+import LabelPicker, { type CreateLabel } from './LabelPicker';
 import FormError from './FormError';
 
 type Action = (formData: FormData) => Promise<void>;
@@ -15,12 +16,14 @@ const FORMATS = ['LP', '45', '78', 'CD', 'cassette', 'mp3', 'flac'];
  * edit (the action sends null). Format is free text with suggestions, since
  * the schema leaves it open (LP | 45 | 78 | CD | mp3 | …).
  */
-export default function AlbumForm({ album, collectionId, artists, action, createArtist, submitLabel, error, messages }: {
+export default function AlbumForm({ album, collectionId, artists, labels, action, createArtist, createLabel, submitLabel, error, messages }: {
   album?: Album;
   collectionId: string;
   artists: Pick<Artist, 'id' | 'name'>[];
+  labels: Label[];
   action: Action;
   createArtist: CreateArtist;
+  createLabel: CreateLabel;
   submitLabel: string;
   error?: string;
   messages: Partial<Record<string, string>>;
@@ -50,6 +53,7 @@ export default function AlbumForm({ album, collectionId, artists, action, create
         <input name="genre" defaultValue={album?.genre ?? ''} className={input} />
       </label>
       <ArtistPicker artists={artists} selected={album?.artists.map((a) => a.id) ?? []} createArtist={createArtist} />
+      <LabelPicker labels={labels} defaultLabelId={album?.labelId} defaultCatalogNumber={album?.catalogNumber} create={createLabel} />
       <label className={label}>
         Notes
         <textarea name="notes" rows={2} defaultValue={album?.notes ?? ''} className={input} />

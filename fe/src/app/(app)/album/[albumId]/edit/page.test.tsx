@@ -19,7 +19,9 @@ const album = {
   id: 'a-1', collectionId: 'c1', title: 'Kind of Blue', format: 'LP', year: 1959, genre: 'Jazz', notes: null, coverImageUrl: null,
   artists: [{ id: 'ar-1', name: 'Miles Davis', sortName: null, notes: null }],
   collection: { id: 'c1', name: 'Vinyl', kind: 'physical' }, copies: [],
+  labelId: 'l-col', label: { id: 'l-col', name: 'Columbia' }, catalogNumber: 'CL 1355',
 };
+const labels = [{ id: 'l-col', name: 'Columbia', abbreviations: [{ id: 'ab-1', abbreviation: 'CL' }] }];
 const artists = [{ id: 'ar-1', name: 'Miles Davis', sortName: null, notes: null }, { id: 'ar-2', name: 'Bill Evans', sortName: null, notes: null }];
 
 const signedIn = (routes: Record<string, () => Response> = {}) => {
@@ -30,6 +32,7 @@ const signedIn = (routes: Record<string, () => Response> = {}) => {
     if (path.endsWith('/auth/me')) return reply(200, me);
     if (path.endsWith('/album/a-1')) return reply(200, album);
     if (path.endsWith('/artist')) return reply(200, artists);
+    if (path.endsWith('/label')) return reply(200, labels);
     return reply(404);
   });
 };
@@ -64,5 +67,17 @@ describe('/album/[id]/edit', () => {
   it('explains why delete was refused', async () => {
     signedIn();
     expect(await html('in-use')).toMatch(/still has copies or want items/);
+  });
+});
+
+describe('/album/[id]/edit — label and catalog number (#164)', () => {
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('prefills the catalog number and checks the album’s label, as two fields', async () => {
+    signedIn();
+    const out = await html();
+    expect(out).toContain('name="catalogNumber" value="CL 1355"');
+    expect(out).toContain('name="labelId" checked="" value="l-col"');
   });
 });

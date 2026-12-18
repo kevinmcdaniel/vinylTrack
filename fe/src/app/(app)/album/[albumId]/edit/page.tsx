@@ -1,14 +1,14 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
-import type { AlbumDetail, Artist } from '@/lib/types';
+import type { AlbumDetail, Artist, Label } from '@/lib/types';
 import AlbumForm from '@/ui/AlbumForm';
-import { createArtist, deleteAlbum, updateAlbum } from '../../actions';
+import { createArtist, createLabelInline, deleteAlbum, updateAlbum } from '../../actions';
 
 export const dynamic = 'force-dynamic';
 
 const MESSAGES = {
-  'invalid': 'Give the album a title.',
+  'invalid': 'Check the details: a title, a year like 1972, and a label that still exists.',
   'in-use': 'This album still has copies or want items. Remove those first.',
   'not-found': 'That album no longer exists.',
 };
@@ -23,10 +23,12 @@ export default async function EditAlbumPage({ params, searchParams }: Props) {
   const [{ albumId }, { error }] = await Promise.all([params, searchParams]);
   let album: AlbumDetail;
   let artists: Artist[];
+  let labels: Label[];
   try {
-    [album, artists] = await Promise.all([
+    [album, artists, labels] = await Promise.all([
       apiGet<AlbumDetail>(`/album/${encodeURIComponent(albumId)}`),
       apiGet<Artist[]>('/artist'),
+      apiGet<Label[]>('/label'),
     ]);
   } catch (e) {
     if (e instanceof ApiError && e.notFound) notFound();
@@ -42,8 +44,10 @@ export default async function EditAlbumPage({ params, searchParams }: Props) {
         album={album}
         collectionId={album.collectionId}
         artists={artists}
+        labels={labels}
         action={updateAlbum}
         createArtist={createArtist}
+        createLabel={createLabelInline}
         submitLabel="Save"
         error={typeof error === 'string' ? error : undefined}
         messages={MESSAGES}

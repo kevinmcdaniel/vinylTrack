@@ -31,6 +31,10 @@ export type Album = {
   notes: string | null;
   coverImageUrl: string | null;
   artists: Artist[];
+  /** Two separate fields (#164): either can be set without the other. */
+  labelId?: string | null;
+  label?: { id: string; name: string } | null;
+  catalogNumber?: string | null;
 };
 
 /**
