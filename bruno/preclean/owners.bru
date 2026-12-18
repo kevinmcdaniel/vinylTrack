@@ -1,0 +1,48 @@
+meta {
+  name: owners
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/owner
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{adminEmail}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  const base = bru.getEnvVar("baseUrl");
+  const headers = { "x-user-email": bru.getEnvVar("adminEmail") };
+  const isBruno = (s) => typeof s === "string" && /^\s*_bruno_/i.test(s);
+  const failed = [];
+  let removed = 0;
+  async function call(method, path, what, data) {
+    let status;
+    await bru.sendRequest({ method, url: base + path, headers, data }, (err, r) => {
+      status = err ? err.status : r.status;
+    });
+    if (status === 200) removed++;
+    else failed.push(what + " -> " + status);
+  }
+  for (const o of res.body.data) {
+    if (isBruno(o.name)) {
+      await call("DELETE", "/api/owner/" + o.id, "owner " + o.name);
+    }
+  }
+  bru.setVar("precleanFailed", JSON.stringify(failed));
+  if (removed) console.log("preclean: " + removed + " leftover(s) removed");
+}
+
+tests {
+  test("removes every leftover it finds", function() {
+    expect(JSON.parse(bru.getVar("precleanFailed"))).to.eql([]);
+  });
+}

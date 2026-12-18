@@ -1,0 +1,64 @@
+meta {
+  name: collection notes and outsider share
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/collection
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{adminEmail}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  const base = bru.getEnvVar("baseUrl");
+  const headers = { "x-user-email": bru.getEnvVar("adminEmail") };
+  const isBruno = (s) => typeof s === "string" && /^\s*_bruno_/i.test(s);
+  const failed = [];
+  let removed = 0;
+  async function call(method, path, what, data) {
+    let status;
+    await bru.sendRequest({ method, url: base + path, headers, data }, (err, r) => {
+      status = err ? err.status : r.status;
+    });
+    if (status === 200) removed++;
+    else failed.push(what + " -> " + status);
+  }
+  for (const c of res.body.data) {
+    if (isBruno(c.notes)) {
+      await call("PATCH", "/api/collection/" + c.id, "notes on " + c.name, { notes: null });
+    }
+  }
+  const vinyl = res.body.data.find((c) => c.name === "Squakville Vinyl");
+  if (vinyl) {
+    let shares = [];
+    await bru.sendRequest({ method: "GET", url: base + "/api/collection/" + vinyl.id + "/share", headers }, (err, r) => {
+      if (err) failed.push("list shares -> " + err.status);
+      else shares = r.data.data;
+    });
+    const outsider = shares.find((u) => u.email === bru.getEnvVar("outsiderEmail"));
+    if (outsider) {
+      await call("DELETE", "/api/collection/" + vinyl.id + "/share/" + outsider.id, "outsider share on " + vinyl.name);
+    }
+  }
+  bru.setVar("precleanFailed", JSON.stringify(failed));
+  if (removed) console.log("preclean: " + removed + " leftover(s) removed");
+}
+
+tests {
+  test("removes every leftover it finds", function() {
+    expect(JSON.parse(bru.getVar("precleanFailed"))).to.eql([]);
+  });
+}
+
+docs {
+  Undoes what the `collection` folder leaves when it stops between a pair: `_BRUNO_ notes` from "rename collection" goes back to `null`, and the outsider's share from "share collection" goes, on Squakville Vinyl only. A share on any other collection is never touched (#172).
+}

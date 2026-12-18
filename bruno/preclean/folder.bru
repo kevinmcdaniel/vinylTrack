@@ -1,0 +1,15 @@
+meta {
+  name: preclean
+  seq: 2
+}
+
+docs {
+  Removes what an earlier run left when it stopped before `cleanup` (#172):
+  `--bail` stops at the first failure, so its `_BRUNO_` rows stay and the next
+  run collides with them. Each request lists one resource as the admin (the
+  bypass sees every collection; artist/owner/store/label delete is admin-only)
+  and deletes rows whose name or title starts with `_BRUNO_`, ignoring case and
+  leading space, in FK order. HTTP only, so CI (a fresh DB) runs it as a no-op.
+  It also resets `_BRUNO_` collection notes and drops the outsider's share on
+  Squakville Vinyl. Nothing else is touched.
+}

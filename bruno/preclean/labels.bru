@@ -1,0 +1,52 @@
+meta {
+  name: labels
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/label
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{adminEmail}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  const base = bru.getEnvVar("baseUrl");
+  const headers = { "x-user-email": bru.getEnvVar("adminEmail") };
+  const isBruno = (s) => typeof s === "string" && /^\s*_bruno_/i.test(s);
+  const failed = [];
+  let removed = 0;
+  async function call(method, path, what, data) {
+    let status;
+    await bru.sendRequest({ method, url: base + path, headers, data }, (err, r) => {
+      status = err ? err.status : r.status;
+    });
+    if (status === 200) removed++;
+    else failed.push(what + " -> " + status);
+  }
+  for (const l of res.body.data) {
+    if (isBruno(l.name)) {
+      await call("DELETE", "/api/label/" + l.id, "label " + l.name);
+    }
+  }
+  bru.setVar("precleanFailed", JSON.stringify(failed));
+  if (removed) console.log("preclean: " + removed + " leftover(s) removed");
+}
+
+tests {
+  test("removes every leftover it finds", function() {
+    expect(JSON.parse(bru.getVar("precleanFailed"))).to.eql([]);
+  });
+}
+
+docs {
+  Abbreviations cascade with the label.
+}
