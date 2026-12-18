@@ -117,23 +117,58 @@ const withTracks = {
 
 // A track list is always written whole (#167), in read order: stable by
 // disc, then the order given, so sortOrder and a credit's track index (#168)
-// both count the list as GET returns it. Written in place by that order: the
-// track in the same slot keeps its id, so its credits survive an edit; extra
-// slots are created, and dropped ones go with their credits (Cascade).
+// both count the list as GET returns it.
 const inReadOrder = (tracks: TrackInput[]) =>
   tracks.map((t, i) => ({ t, i })).sort((a, b) => a.t.disc - b.t.disc || a.i - b.i).map(({ t }) => t);
+
+type TrackRow = { id: string; disc: number; position: string | null; title: string };
+const norm = (v: string | null) => (v ?? '').trim().toLowerCase();
+
+// Which existing track each new one is (#168), so a credit stays on its track
+// when the list around it changes, and its id with it. Passes, each on the
+// same disc and only among tracks still unmatched: position and title both;
+// title (a renumbered list, a track inserted above); position (a title typo
+// fixed); then the same slot (a track with no position renamed). A new track
+// matching nothing is created; an old one nobody matched goes, with its
+// credits (Cascade).
+const matchTracks = (existing: TrackRow[], next: TrackInput[]): (string | undefined)[] => {
+  const matched: (string | undefined)[] = next.map(() => undefined);
+  const used = new Set<string>();
+  const pass = (same: (old: TrackRow, track: TrackInput) => boolean) => {
+    next.forEach((track, i) => {
+      if (matched[i]) return;
+      const old = existing.find((o) => !used.has(o.id) && o.disc === track.disc && same(o, track));
+      if (old) { matched[i] = old.id; used.add(old.id); }
+    });
+  };
+  const position = (o: TrackRow, t: TrackInput) => !!t.position && norm(o.position) === norm(t.position);
+  const title = (o: TrackRow, t: TrackInput) => norm(o.title) === norm(t.title);
+  pass((o, t) => position(o, t) && title(o, t));
+  pass(title);
+  pass(position);
+  next.forEach((_track, i) => {
+    const old = existing[i];
+    if (!matched[i] && old && !used.has(old.id) && old.disc === next[i]!.disc) { matched[i] = old.id; used.add(old.id); }
+  });
+  return matched;
+};
 
 const replaceTracks = async (db: Prisma.TransactionClient, albumId: string, tracks: TrackInput[] | undefined) => {
   if (tracks === undefined) return;
   const ordered = inReadOrder(tracks);
-  const existing = await db.track.findMany({ where: { albumId }, orderBy: [{ disc: 'asc' }, { sortOrder: 'asc' }], select: { id: true } });
+  const existing = await db.track.findMany({
+    where: { albumId }, orderBy: [{ disc: 'asc' }, { sortOrder: 'asc' }],
+    select: { id: true, disc: true, position: true, title: true },
+  });
+  const ids = matchTracks(existing, ordered);
+  const kept = new Set(ids.filter(Boolean));
+  const dropped = existing.filter((t) => !kept.has(t.id)).map((t) => t.id);
+  if (dropped.length) await db.track.deleteMany({ where: { id: { in: dropped } } });
   for (const [sortOrder, track] of ordered.entries()) {
-    const slot = existing[sortOrder];
-    if (slot) await db.track.update({ where: { id: slot.id }, data: { ...track, sortOrder } });
+    const id = ids[sortOrder];
+    if (id) await db.track.update({ where: { id }, data: { ...track, sortOrder } });
     else await db.track.create({ data: { ...track, sortOrder, albumId } });
   }
-  const dropped = existing.slice(ordered.length).map((t) => t.id);
-  if (dropped.length) await db.track.deleteMany({ where: { id: { in: dropped } } });
 };
 
 // An album's credits (#168), always written whole, after its tracks so a

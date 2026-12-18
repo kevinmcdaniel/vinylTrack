@@ -101,6 +101,41 @@ describe('album credits', () => {
     expect(after.credits.map((c: { trackId: string | null }) => c.trackId)).toEqual([after.tracks[0].id, null]);
   });
 
+  // A credit stays on its track, not its slot: tracks match by disc +
+  // position, then disc + title, then the same slot when both are unmatched.
+  const writersOf = async (id: string) => {
+    const album = (await get(id)).body.data;
+    const title = new Map(album.tracks.map((t: { id: string; title: string }) => [t.id, t.title]));
+    return album.credits.map((c: { trackId: string }) => title.get(c.trackId));
+  };
+
+  it('inserting a track at the top leaves each credit on its own track', async () => {
+    const { id } = (await newAlbum('InsertTop', { tracks, credits: [{ artistId: golson, role: 'composer', track: 1 }] })).body.data;
+    const shifted = [{ side: 'A', position: 'A1', title: 'Intro' }, ...tracks.map((t, i) => ({ ...t, position: ['A2', 'A3', 'B1'][i] }))];
+    expect((await patch(id, { tracks: shifted })).status).toBe(200);
+    // Positions all moved, so the titles carry it.
+    expect(await writersOf(id)).toEqual(['Are You Real?']);
+  });
+
+  it('removing a track keeps the later tracks’ credits where they were', async () => {
+    const { id } = (await newAlbum('RemoveMid', { tracks, credits: [{ artistId: morgan, role: 'performer', track: 2 }] })).body.data;
+    expect((await patch(id, { tracks: [tracks[0], tracks[2]] })).status).toBe(200);
+    expect(await writersOf(id)).toEqual(['Blues March']);
+  });
+
+  it('renaming a track with no position keeps its credits by slot', async () => {
+    const plain = [{ title: 'One' }, { title: 'Two' }];
+    const { id } = (await newAlbum('RenamePlain', { tracks: plain, credits: [{ artistId: morgan, role: 'performer', track: 1 }] })).body.data;
+    expect((await patch(id, { tracks: [{ title: 'One' }, { title: 'Two (live)' }] })).status).toBe(200);
+    expect(await writersOf(id)).toEqual(['Two (live)']);
+  });
+
+  it('a track that matches nothing is new, and the one it replaced takes its credits', async () => {
+    const { id } = (await newAlbum('Replaced', { tracks: [{ title: 'One' }, { title: 'Two' }], credits: [{ artistId: morgan, role: 'performer', track: 0 }] })).body.data;
+    expect((await patch(id, { tracks: [{ title: 'Two' }, { title: 'Three' }] })).status).toBe(200);
+    expect(await writersOf(id)).toEqual([]);
+  });
+
   it('adding tracks keeps the existing ones', async () => {
     const { id } = (await newAlbum('Grow', { tracks: tracks.slice(0, 1) })).body.data;
     const first = (await get(id)).body.data.tracks[0].id;
