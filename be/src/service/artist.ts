@@ -44,13 +44,15 @@ export const updateArtistService = async (
 // for the message.
 export const deleteArtistService = async (id: string) => {
   return prisma.$transaction(async (tx) => {
-    const [albums, wants] = await Promise.all([
+    const [albums, wants, credits] = await Promise.all([
       tx.album_artist.count({ where: { artistId: id } }),
       tx.want_item.count({ where: { artistId: id } }),
+      tx.credit.count({ where: { artistId: id } }),
     ]);
     const blockers = [
       albums && `${albums} ${albums === 1 ? 'album' : 'albums'}`,
       wants && `${wants} want ${wants === 1 ? 'item' : 'items'}`,
+      credits && `${credits} ${credits === 1 ? 'credit' : 'credits'}`,
     ].filter(Boolean);
     if (blockers.length) throw new ConflictError(`Artist is still referenced by ${blockers.join(' and ')}.`);
     return tx.artist.delete({ where: { id } });

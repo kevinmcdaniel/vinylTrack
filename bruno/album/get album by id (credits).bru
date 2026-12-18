@@ -1,0 +1,29 @@
+meta {
+  name: get album by id (credits)
+  type: http
+  seq: 33
+}
+
+get {
+  url: {{baseUrl}}/api/album/{{albumId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("returns the credits in order, a track credit naming the second track (#168)", function() {
+    const { credits, tracks } = res.body.data;
+    expect(credits).to.have.length(2);
+    expect(credits[0]).to.include({ role: "performer", detail: "trumpet", source: "manual", trackId: tracks[1].id });
+    expect(credits[0].artist.id).to.equal(bru.getVar("artistId"));
+    expect(credits[1]).to.include({ role: "producer", trackId: null });
+  });
+}

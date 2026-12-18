@@ -27,6 +27,7 @@ export async function cleanupTestData() {
       ],
     },
   });
+  await prisma.credit.deleteMany({ where: { artist: { name: { startsWith: T } } } });
   await prisma.album_artist.deleteMany({ where: { artist: { name: { startsWith: T } } } });
   await prisma.album.deleteMany({ where: { title: { startsWith: T } } });
   // After the albums that point at them; abbreviations cascade (#164).
