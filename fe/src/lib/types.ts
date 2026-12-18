@@ -110,11 +110,26 @@ export type Track = {
   notes: string | null;
 };
 
+export type CreditRole = 'performer' | 'producer' | 'engineer' | 'composer' | 'lyricist' | 'arranger' | 'conductor' | 'other';
+
+/** Who did what on an album (#168); `trackId` null = the whole album. */
+export type Credit = {
+  id: string;
+  trackId: string | null;
+  role: CreditRole;
+  detail: string | null;
+  creditedAs: string | null;
+  source: 'musicbrainz' | 'discogs' | 'manual';
+  artist: { id: string; name: string };
+};
+
 export type AlbumDetail = Album & {
   collection: CollectionRef & { kind: string };
   copies: Copy[];
   /** Ordered by disc, then the order written (#167). Only the album read has them. */
   tracks: Track[];
+  /** In the order written (#168). Only the album read has them. */
+  credits: Credit[];
 };
 
 /**

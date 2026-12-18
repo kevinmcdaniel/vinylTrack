@@ -151,3 +151,65 @@ describe('/album/[id] — tracks', () => {
     expect(await render([])).not.toMatch(/\btracks?</);
   });
 });
+
+describe('/album/[id] — personnel (#168)', () => {
+  const tr = (id: string, position: string, title: string) => ({ id, disc: 1, side: position[0], position, title, lengthMs: null, notes: null });
+  const tracks = [tr('t1', 'A1', 'Moanin’'), tr('t2', 'A2', 'Are You Real?'), tr('t3', 'B1', 'Blues March')];
+  let n = 0;
+  const cr = (name: string, role: string, detail: string | null, trackId: string | null) =>
+    ({ id: `c${n++}`, trackId, role, detail, creditedAs: null, source: 'musicbrainz', artist: { id: `ar-${name.replace(/\W/g, '')}`, name } });
+  const render = async (credits: unknown[]) => {
+    stubAppEnv();
+    auth.mockResolvedValue({ user: { id: 'u-1' } });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/auth/me')) return reply(200, me);
+      if (path.endsWith('/album/a-1')) return reply(200, { ...album, tracks, credits });
+      return reply(404);
+    });
+    return renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve({}) }));
+  };
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('shows the line-up once, each name linking its artist page', async () => {
+    const out = await render([
+      ...tracks.map((t) => cr('Lee Morgan', 'performer', 'trumpet', t.id)),
+      ...tracks.map((t) => cr('Art Blakey', 'performer', 'drums', t.id)),
+    ]);
+    expect(out).toContain('>Personnel<');
+    expect(out.match(/Lee Morgan</g)).toHaveLength(1);
+    expect(out).toMatch(/href="\/artist\/ar-LeeMorgan"[^>]*>Lee Morgan<\/a> — trumpet/);
+    expect(out.indexOf('Lee Morgan')).toBeLessThan(out.indexOf('Art Blakey'));
+  });
+
+  it('names what a track adds, and who sits it out', async () => {
+    const out = await render([
+      ...tracks.map((t) => cr('Lee Morgan', 'performer', 'trumpet', t.id)),
+      cr('Bobby Timmons', 'performer', 'piano', 't1'), cr('Bobby Timmons', 'performer', 'piano', 't2'),
+      cr('Curtis Fuller', 'performer', 'trombone', 't3'),
+    ]);
+    expect(out).toMatch(/B1:.*\+ .*Curtis Fuller<\/a> — trombone.*without .*Bobby Timmons/);
+  });
+
+  it('lists producer and engineer under the line-up, with their detail', async () => {
+    const out = await render([
+      cr('Lee Morgan', 'performer', 'trumpet', null),
+      cr('Alfred Lion', 'producer', null, null),
+      cr('Rudy Van Gelder', 'engineer', 'recording', null),
+    ]);
+    expect(out).toMatch(/Producer.*Alfred Lion/);
+    expect(out).toMatch(/Engineer.*Rudy Van Gelder<\/a> — recording/);
+    expect(out.indexOf('Lee Morgan')).toBeLessThan(out.indexOf('Alfred Lion'));
+  });
+
+  it('puts a track’s writers on its row', async () => {
+    const out = await render([cr('Bobby Timmons', 'composer', null, 't1'), cr('Johnny Mercer', 'lyricist', null, 't1')]);
+    expect(out.replace(/<[^>]+>/g, '')).toContain('Moanin’ (Bobby Timmons, Johnny Mercer)');
+    expect(out).toMatch(/href="\/artist\/ar-BobbyTimmons"[^>]*>Bobby Timmons<\/a>/);
+    expect(out).not.toContain('>Personnel<');
+  });
+
+  it('shows no Personnel section without credits', async () => {
+    expect(await render([])).not.toContain('>Personnel<');
+  });
+});
