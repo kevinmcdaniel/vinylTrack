@@ -1,5 +1,5 @@
 // Access policy for collection-scoped resources (album, copy, location,
-// want_item) and for the global ones (artist, owner, source). Central place to see what
+// want_item) and for the global ones (artist, owner, source, label). Central place to see what
 // each resource/action requires — see be/src/route/*.ts for how each route
 // wires these in, and issue #26 for the plan this implements.
 //
@@ -14,6 +14,8 @@
 //                | linked albums are scoped) |                           |
 //   source       | requireActiveUser (global | requireActiveUser         | requireAdmin (delete only)
 //                | list of stores, #151)     |                           |
+//   label        | requireActiveUser (global | requireActiveUser         | requireAdmin (delete only)
+//                | list of labels, #164)     |                           |
 //   album/copy/  | requireActiveUser +       | requireActiveUser +       | requireActiveUser +
 //   location/    | scoped to accessible      | requireCollectionAccess-  | requireCollectionAccess
 //   want_item    | collections (list), or    | ForCreate                 | (404 if not accessible)

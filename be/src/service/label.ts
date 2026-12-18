@@ -1,0 +1,49 @@
+import { prisma } from '../database.js';
+import { ConflictError } from '../common/errorHandler.js';
+
+// Record labels (#164). Global and unscoped like `source` and `artist`, so the
+// family shares one list. A label's own writes touch its name only; its
+// catalog-number abbreviations are written through their own routes.
+
+// Abbreviations always come back as { id, abbreviation }: the id is what
+// deleting one takes.
+const withAbbreviations = {
+  abbreviations: { select: { id: true, abbreviation: true }, orderBy: { abbreviation: 'asc' } },
+} as const;
+
+export const listLabelsService = async () =>
+  prisma.label.findMany({ include: withAbbreviations, orderBy: { name: 'asc' } });
+
+export const getLabelService = async (id: string) =>
+  prisma.label.findUnique({ where: { id }, include: withAbbreviations });
+
+const nameKey = (name: string) => name.trim().toLowerCase();
+
+// Same name ignoring case. Compared here, not in SQL: Prisma's insensitive
+// `equals` is ILIKE, where a `%` or `_` in a name is a wildcard.
+const assertNotDuplicate = async (name: string, exceptId?: string) => {
+  const key = nameKey(name);
+  const rows = await prisma.label.findMany({ select: { id: true, name: true } });
+  if (rows.some((row) => row.id !== exceptId && nameKey(row.name) === key)) {
+    throw new ConflictError('That label is already in the list.');
+  }
+};
+
+export const createLabelService = async (name: string) => {
+  await assertNotDuplicate(name);
+  return prisma.label.create({ data: { name }, include: withAbbreviations });
+};
+
+export const updateLabelService = async (id: string, name: string) => {
+  await assertNotDuplicate(name, id);
+  return prisma.label.update({ where: { id }, data: { name }, include: withAbbreviations });
+};
+
+// Refused while an album is on the label. The FK restricts it too; the count
+// is here for the message. Its abbreviations cascade.
+export const deleteLabelService = async (id: string) =>
+  prisma.$transaction(async (tx) => {
+    const albums = await tx.album.count({ where: { labelId: id } });
+    if (albums) throw new ConflictError(`Label is still used by ${albums} ${albums === 1 ? 'album' : 'albums'}.`);
+    return tx.label.delete({ where: { id } });
+  });
