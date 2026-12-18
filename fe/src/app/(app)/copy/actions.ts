@@ -114,6 +114,8 @@ export async function addCopy(formData: FormData) {
     if (field(formData, 'albumNotes')) album.notes = field(formData, 'albumNotes');
     // Two separate fields (#164), each sent only when filled in.
     for (const name of ['labelId', 'catalogNumber']) if (field(formData, name)) album[name] = field(formData, name);
+    // Filled in from a MusicBrainz release on the lookup (#16); hidden fields, sent only when there.
+    for (const name of ['musicbrainzReleaseId', 'barcode', 'coverImageUrl']) if (field(formData, name)) album[name] = field(formData, name);
     album.artistIds = formData.getAll('artistIds').filter((v): v is string => typeof v === 'string' && v !== '');
   } else if (!field(formData, 'albumId')) {
     redirect(back('pick-album'));

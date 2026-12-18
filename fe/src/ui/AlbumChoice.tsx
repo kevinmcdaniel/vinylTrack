@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import type { Label } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
 import LabelPicker, { type CreateLabel } from './LabelPicker';
@@ -16,6 +17,21 @@ const FORMATS = ['LP', '45', '78', 'CD', 'cassette', 'mp3', 'flac'];
 const DEBOUNCE_MS = 300;
 
 const describe = (a: AlbumRow) => [a.title, a.artists.join(', '), a.year].filter(Boolean).join(' · ');
+/** A new album filled in from a MusicBrainz release (#16). */
+export type AlbumPrefill = {
+  title: string;
+  format: string | null;
+  year: number | null;
+  genre: string | null;
+  artistIds: string[];
+  labelId: string | null;
+  catalogNumber: string | null;
+  musicbrainzReleaseId: string;
+  barcode: string | null;
+  coverImageUrl: string | null;
+  credit: string;
+};
+
 const copies = (n: number) => (n === 0 ? 'no copies yet' : n === 1 ? '1 copy' : `${n} copies`);
 
 /**
@@ -26,7 +42,7 @@ const copies = (n: number) => (n === 0 ? 'no copies yet' : n === 1 ? '1 copy' : 
  * never the POST). JS adds search as you type and a warning when a new album
  * looks like one already there, which offers to switch to it. Warn, never block.
  */
-export default function AlbumChoice({ collectionName, mode = 'existing', query = '', results = [], artists, labels, createArtist, createLabel, searchAlbums, findMatches }: {
+export default function AlbumChoice({ collectionName, mode = 'existing', query = '', results = [], artists, labels, createArtist, createLabel, searchAlbums, findMatches, prefill, lookupHref }: {
   collectionName: string;
   mode?: 'existing' | 'new';
   query?: string;
@@ -37,13 +53,17 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
   createLabel: CreateLabel;
   searchAlbums: (q: string) => Promise<AlbumRow[]>;
   findMatches: (title: string, artistIds: string[]) => Promise<AlbumMatch[]>;
+  /** New album's fields from a MusicBrainz release, after add-copy's lookup (#16). */
+  prefill?: AlbumPrefill;
+  /** Where New album's "Look up on MusicBrainz" goes. */
+  lookupHref?: string;
 }) {
   const [q, setQ] = useState(query);
   const [searched, setSearched] = useState(query);
   const [rows, setRows] = useState(results);
   const [picked, setPicked] = useState<string | undefined>();
   const [matches, setMatches] = useState<AlbumMatch[]>([]);
-  const [draft, setDraft] = useState<{ title: string; artistIds: string[] }>({ title: '', artistIds: [] });
+  const [draft, setDraft] = useState<{ title: string; artistIds: string[] }>({ title: prefill?.title ?? '', artistIds: prefill?.artistIds ?? [] });
   const existingRadio = useRef<HTMLInputElement>(null);
   const newPane = useRef<HTMLDivElement>(null);
 
@@ -146,9 +166,31 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
       </div>
 
       <div ref={newPane} onChange={readDraft} className="album-new flex flex-col gap-3">
+        {prefill ? (
+          <div className="flex gap-3 rounded-lg bg-surface-2 p-2 text-sm text-text">
+            {prefill.coverImageUrl && (
+              // From the Cover Art Archive (#16); next/image is off app-wide (#129).
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={prefill.coverImageUrl} alt={`Cover of ${prefill.title}`} width={64} height={64}
+                className="h-16 w-16 shrink-0 rounded-md object-cover" />
+            )}
+            <p className="flex flex-col">
+              <span>Filled in from MusicBrainz: {prefill.credit}.</span>
+              <span className="text-text-muted">Change anything below before adding the copy.</span>
+              {lookupHref && <Link href={lookupHref} className="text-primary underline">Look up a different one</Link>}
+            </p>
+            <input type="hidden" name="musicbrainzReleaseId" value={prefill.musicbrainzReleaseId} />
+            {prefill.barcode && <input type="hidden" name="barcode" value={prefill.barcode} />}
+            {prefill.coverImageUrl && <input type="hidden" name="coverImageUrl" value={prefill.coverImageUrl} />}
+          </div>
+        ) : lookupHref && (
+          <p className="text-sm text-text-muted">
+            Have the record in hand? <Link href={lookupHref} className="text-primary underline">Look up on MusicBrainz</Link> by catalog number or barcode to fill this in.
+          </p>
+        )}
         <label className={label}>
           Title
-          <input name="albumTitle" className={input} />
+          <input name="albumTitle" defaultValue={prefill?.title} className={input} />
         </label>
         {matches.length > 0 && (
           <div role="status" className="rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn-text">
@@ -164,20 +206,20 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
         <div className="grid grid-cols-2 gap-3">
           <label className={label}>
             Format
-            <input name="format" list="album-choice-formats" className={input} />
+            <input name="format" list="album-choice-formats" defaultValue={prefill?.format ?? undefined} className={input} />
             <datalist id="album-choice-formats">{FORMATS.map((f) => <option key={f} value={f} />)}</datalist>
           </label>
           <label className={label}>
             Year
-            <input name="year" type="number" inputMode="numeric" min={1877} max={2100} className={input} />
+            <input name="year" type="number" inputMode="numeric" min={1877} max={2100} defaultValue={prefill?.year ?? undefined} className={input} />
           </label>
         </div>
         <label className={label}>
           Genre
-          <input name="genre" className={input} />
+          <input name="genre" defaultValue={prefill?.genre ?? undefined} className={input} />
         </label>
-        <ArtistPicker artists={artists} selected={[]} createArtist={createArtist} />
-        <LabelPicker labels={labels} create={createLabel} />
+        <ArtistPicker artists={artists} selected={prefill?.artistIds ?? []} createArtist={createArtist} />
+        <LabelPicker labels={labels} defaultLabelId={prefill?.labelId ?? undefined} defaultCatalogNumber={prefill?.catalogNumber ?? undefined} create={createLabel} />
         <label className={label}>
           Album notes
           <textarea name="albumNotes" rows={2} className={input} />

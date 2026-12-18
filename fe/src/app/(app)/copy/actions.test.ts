@@ -195,6 +195,27 @@ describe('addCopy', () => {
     expect(apiPost.mock.calls[0]![1].album).toMatchObject({ labelId: 'l-1', catalogNumber: 'CS 9914' });
   });
 
+  it('sends a new album’s MusicBrainz release id, barcode and cover when the lookup filled them (#16)', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-13', albumId: 'a-new' });
+    const mbid = '68cf83c9-3f68-4af2-9edd-37f22d5da600';
+    await expect(addCopy(form({
+      ...copyFields, albumMode: 'new', albumTitle: 'Moanin', musicbrainzReleaseId: mbid, barcode: ' 0777 ',
+      coverImageUrl: `https://coverartarchive.org/release/${mbid}/front-500`,
+    }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1].album).toMatchObject({
+      musicbrainzReleaseId: mbid, barcode: '0777', coverImageUrl: `https://coverartarchive.org/release/${mbid}/front-500`,
+    });
+  });
+
+  it('leaves them out when blank, and never sends them with an existing album', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-14', albumId: 'a-new' });
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Blue', musicbrainzReleaseId: '', barcode: '' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1].album).not.toHaveProperty('musicbrainzReleaseId');
+    expect(apiPost.mock.calls[0]![1].album).not.toHaveProperty('barcode');
+    await expect(addCopy(form({ ...copyFields, albumMode: 'existing', albumId: 'a-1', musicbrainzReleaseId: 'x' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[1]![1]).not.toHaveProperty('musicbrainzReleaseId');
+  });
+
   it('leaves out a blank label or catalog number on a new album', async () => {
     apiPost.mockResolvedValue({ id: 'cp-12', albumId: 'a-new' });
     await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Blue', labelId: '', catalogNumber: '' }))).rejects.toThrow('REDIRECT');
