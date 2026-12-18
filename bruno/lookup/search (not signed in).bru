@@ -1,0 +1,15 @@
+meta {
+  name: search (not signed in)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/lookup/musicbrainz/search?title=Moanin
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+}

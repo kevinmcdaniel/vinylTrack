@@ -12,6 +12,7 @@ import { wantRoute } from './wants.js';
 import { authRoute } from './auth.js';
 import { userRoute } from './users.js';
 import { adminRoute } from './admin.js';
+import { lookupRoute } from './lookup.js';
 
 export const indexRoute = Router();
 
@@ -28,3 +29,4 @@ indexRoute.use('/want', wantRoute);
 indexRoute.use('/auth', authRoute);
 indexRoute.use('/user', userRoute);
 indexRoute.use('/admin', adminRoute);
+indexRoute.use('/lookup', lookupRoute);

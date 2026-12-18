@@ -1,0 +1,20 @@
+meta {
+  name: search (unknown label)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/lookup/musicbrainz/search?labelId={{missingId}}&catalogNumber=BLP%204003
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}
