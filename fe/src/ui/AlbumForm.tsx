@@ -1,8 +1,8 @@
-import { formatTracks } from '@/lib/tracks';
 import type { Album, Artist, Label, Track } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
 import LabelPicker, { type CreateLabel } from './LabelPicker';
 import FormError from './FormError';
+import TracksField from './TracksField';
 
 type Action = (formData: FormData) => Promise<void>;
 type CreateArtist = (name: string) => Promise<{ artist: { id: string; name: string } } | { error: string }>;
@@ -67,19 +67,3 @@ export default function AlbumForm({ album, tracks, collectionId, artists, labels
   );
 }
 
-/**
- * The track list as text (#167), one track per line, read by the server
- * action, so it works before JS loads. Saving replaces the whole list.
- */
-export function TracksField({ tracks }: { tracks: Pick<Track, 'disc' | 'position' | 'title' | 'lengthMs' | 'notes'>[] }) {
-  return (
-    <label className={label}>
-      Tracks
-      <textarea name="tracks" rows={Math.min(Math.max(tracks.length + 1, 4), 16)} defaultValue={formatTracks(tracks)}
-        className={`${input} font-mono`} spellCheck={false} />
-      <span className="text-xs text-text-muted">
-        One per line: <code>A1 Moanin’ 9:35</code>. A <code>Disc 2</code> line starts the next disc; notes go after <code>|</code>.
-      </span>
-    </label>
-  );
-}

@@ -10,6 +10,7 @@ import AlbumChoice, { type AlbumPrefill } from '@/ui/AlbumChoice';
 import CopyForm from '@/ui/CopyForm';
 import { createArtist, createLabelInline } from '../../../../album/actions';
 import { addCopy, createLocationInline, createOwnerInline, createStoreInline, findAlbumMatches, searchAlbums } from '../../../../copy/actions';
+import { trackErrorMessages } from '@/lib/tracks';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,7 @@ async function readPrefill(mbid: string | undefined): Promise<{ prefill?: AlbumP
       artistIds: release.artists.flatMap((a) => (a.match ? [a.match.id] : [])),
       labelId: release.label?.match?.id ?? null, catalogNumber: release.catalogNumber,
       musicbrainzReleaseId: release.musicbrainzReleaseId, barcode: release.barcode, coverImageUrl: release.coverImageUrl,
+      tracks: release.tracks,
       credit: release.title === release.artistCredit ? release.title : `${release.title} · ${release.artistCredit}`,
     },
   };
@@ -103,7 +105,7 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
         createStore={createStoreInline}
         submitLabel="Add copy"
         error={one(query.error)}
-        messages={MESSAGES}
+        messages={{ ...MESSAGES, ...trackErrorMessages(query.line) }}
       >
         <AlbumChoice
           collectionName={collection.name}

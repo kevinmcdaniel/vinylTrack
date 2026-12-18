@@ -5,6 +5,8 @@ import Link from 'next/link';
 import type { Label } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
 import LabelPicker, { type CreateLabel } from './LabelPicker';
+import TracksField from './TracksField';
+import type { TrackText } from '@/lib/tracks';
 
 type AlbumRow = { id: string; title: string; year: number | null; artists: string[] };
 type AlbumMatch = AlbumRow & { copyCount: number };
@@ -30,6 +32,8 @@ export type AlbumPrefill = {
   barcode: string | null;
   coverImageUrl: string | null;
   credit: string;
+  /** The release's track list (#167). */
+  tracks: TrackText[];
 };
 
 const copies = (n: number) => (n === 0 ? 'no copies yet' : n === 1 ? '1 copy' : `${n} copies`);
@@ -220,6 +224,7 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
         </label>
         <ArtistPicker artists={artists} selected={prefill?.artistIds ?? []} createArtist={createArtist} />
         <LabelPicker labels={labels} defaultLabelId={prefill?.labelId ?? undefined} defaultCatalogNumber={prefill?.catalogNumber ?? undefined} create={createLabel} />
+        <TracksField tracks={prefill?.tracks ?? []} />
         <label className={label}>
           Album notes
           <textarea name="albumNotes" rows={2} className={input} />

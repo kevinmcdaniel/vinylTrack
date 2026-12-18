@@ -6,6 +6,7 @@ import { ApiError } from '@/lib/apiError';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
 import { dayOf, field, priceOf } from '@/lib/formFields';
 import { sameStore, storeOption } from '@/lib/stores';
+import { parseTracks } from '@/lib/tracks';
 import type { Source } from '@/lib/types';
 
 const enc = encodeURIComponent;
@@ -120,6 +121,10 @@ export async function addCopy(formData: FormData) {
     // Filled in from a MusicBrainz release on the lookup (#16); hidden fields, sent only when there.
     for (const name of ['musicbrainzReleaseId', 'barcode', 'coverImageUrl']) if (field(formData, name)) album[name] = field(formData, name);
     album.artistIds = formData.getAll('artistIds').filter((v): v is string => typeof v === 'string' && v !== '');
+    // The new album's track list (#167), when any was typed or filled in.
+    const parsed = parseTracks(String(formData.get('tracks') ?? ''));
+    if (parsed.error) redirect(`${back(`tracks-${parsed.error}`)}&line=${parsed.line}`);
+    if (parsed.tracks.length) album.tracks = parsed.tracks;
   } else if (!field(formData, 'albumId')) {
     redirect(back('pick-album'));
   }

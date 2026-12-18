@@ -62,7 +62,8 @@ export function formatLength(ms: number | null): string {
 }
 
 /** The textarea's text for a track list: what parseTracks reads back. */
-export function formatTracks(tracks: Pick<TrackInput, 'disc' | 'position' | 'title' | 'lengthMs' | 'notes'>[]): string {
+export type TrackText = Pick<TrackInput, 'disc' | 'position' | 'title' | 'lengthMs'> & { notes?: string | null };
+export function formatTracks(tracks: TrackText[]): string {
   const discs = new Set(tracks.map((t) => t.disc));
   const lines: string[] = [];
   let disc: number | undefined;
@@ -90,4 +91,16 @@ export function sideGroups(tracks: Track[]): { name: string | null; tracks: Trac
     else groups.push({ name, tracks: [t] });
   }
   return groups;
+}
+
+/**
+ * The album forms' messages for a refused track list (#167). The line number
+ * is the only thing read back from the URL, and only as digits.
+ */
+export function trackErrorMessages(line: string | string[] | undefined): Record<string, string> {
+  const n = typeof line === 'string' && /^\d{1,4}$/.test(line) ? line : null;
+  return {
+    'tracks-no-title': n ? `Track line ${n} has no title. Every line needs one; the position and length are optional.` : 'A track line has no title.',
+    'tracks-too-many': `An album can have at most ${MAX_TRACKS} tracks.`,
+  };
 }
