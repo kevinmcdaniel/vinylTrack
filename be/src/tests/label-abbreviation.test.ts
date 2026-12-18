@@ -64,6 +64,17 @@ describe('POST /api/label/:id/abbreviation', () => {
     expect(await abbreviationsOf(label.id)).toEqual(['BST']);
   });
 
+  // The unique index is on the raw text, so `BST` and `b-st` would both pass
+  // it: the check and the insert run serializably, and the loser re-reads.
+  it('keeps one of two look-alikes added at the same time, and 409s the other', async () => {
+    for (let round = 0; round < 5; round++) {
+      const label = await make(`Race ${round}`);
+      const results = await Promise.all([add(label.id, { abbreviation: 'BST' }), add(label.id, { abbreviation: 'b-st' })]);
+      expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect(await abbreviationsOf(label.id)).toHaveLength(1);
+    }
+  });
+
   it('lets another label have the same one', async () => {
     await make('Share A', ['ST']);
     const b = await make('Share B');

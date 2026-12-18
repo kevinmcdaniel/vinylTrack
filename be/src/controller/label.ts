@@ -89,7 +89,7 @@ export const addAbbreviation = async (req: Request, res: Response, next: NextFun
     const record = await addAbbreviationService(id, abbreviation);
     res.status(201).json({ message: 'Abbreviation added', data: record, status: 201 });
   } catch (error) {
-    // Backstop for the same abbreviation added twice at once.
+    // Still racing after the service's retries: the same text twice at once.
     if (isPrismaError(error, 'P2002')) return next(new ConflictError('That label already has that abbreviation.'));
     // Or the label deleted between the check and the insert.
     if (isPrismaError(error, 'P2003')) return next(new NotFoundError('Label not found.'));
