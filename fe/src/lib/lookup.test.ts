@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lookupQuery, lookupRows, searchedByText } from './lookup';
+import { lookupQuery, lookupQueryFrom, lookupRows, searchedByText } from './lookup';
 import type { Album, LookupRelease } from './types';
 
 // The MusicBrainz lookup's pure halves (#16): what to search for, and which
@@ -93,5 +93,13 @@ describe('searchedByText', () => {
     expect(searchedByText('barcode')).toBe('by barcode');
     expect(searchedByText('artist-title')).toBe('by artist and title');
     expect(searchedByText(null)).toBe('');
+  });
+});
+
+describe('lookupQueryFrom', () => {
+  // A collection's lookup (add-copy) has no album to start from: the query is the URL's.
+  it('reads the five search fields from the URL, trimmed, ignoring repeats', () => {
+    expect(lookupQueryFrom({ title: ' Moanin ', catalogNumber: 'BLP 4003', artist: ['a', 'b'] }))
+      .toEqual({ labelId: '', catalogNumber: 'BLP 4003', barcode: '', artist: '', title: 'Moanin' });
   });
 });
