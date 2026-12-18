@@ -55,13 +55,15 @@ describe('label schema', () => {
     const label = await prisma.label.create({ data: { name: `${T}Blue Note`, abbreviations: { create: [{ abbreviation: 'BLP' }] } } });
 
     const neither = await prisma.album.create({ data: { collectionId: collection.id, title: `${T}Neither` } });
-    expect([neither.labelId, neither.catalogNumber, neither.catalogNumberKey]).toEqual([null, null, null]);
+    expect([neither.labelId, neither.catalogNumber]).toEqual([null, null]);
 
     // A catalog number that doesn't carry the label's abbreviation is fine.
     const both = await prisma.album.create({
       data: { collectionId: collection.id, title: `${T}Both`, labelId: label.id, catalogNumber: '84003', catalogNumberKey: catalogKey('84003') },
     });
-    expect([both.labelId, both.catalogNumber, both.catalogNumberKey]).toEqual([label.id, '84003', '84003']);
+    expect([both.labelId, both.catalogNumber]).toEqual([label.id, '84003']);
+    const stored = await prisma.album.findUnique({ where: { id: both.id }, select: { catalogNumberKey: true } });
+    expect(stored?.catalogNumberKey).toBe('84003');
 
     const numberOnly = await prisma.album.create({ data: { collectionId: collection.id, title: `${T}Number only`, catalogNumber: 'CS 9914' } });
     expect(numberOnly.labelId).toBeNull();

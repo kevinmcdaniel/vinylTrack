@@ -8,7 +8,7 @@ import { createAlbumWith, normalizeTitle } from './album.js';
 
 const withRelations = {
   artist: true,
-  album: { include: { artists: { include: { artist: true } } } },
+  album: { include: { artists: { include: { artist: true } } }, omit: { catalogNumberKey: true } },
 } satisfies Prisma.want_itemInclude;
 
 // An album-level want reads "Blue — Joni Mitchell", not just "Blue" (#8), so
