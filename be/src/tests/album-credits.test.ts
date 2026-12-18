@@ -130,7 +130,7 @@ describe('album credits', () => {
     expect(await writersOf(id)).toEqual(['Two (live)']);
   });
 
-  it('a track that matches nothing is new, and the one it replaced takes its credits', async () => {
+  it('a track that matches nothing is new; the dropped track’s credits go with it', async () => {
     const { id } = (await newAlbum('Replaced', { tracks: [{ title: 'One' }, { title: 'Two' }], credits: [{ artistId: morgan, role: 'performer', track: 0 }] })).body.data;
     expect((await patch(id, { tracks: [{ title: 'Two' }, { title: 'Three' }] })).status).toBe(200);
     expect(await writersOf(id)).toEqual([]);
