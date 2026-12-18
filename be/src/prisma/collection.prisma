@@ -68,11 +68,23 @@ model album {
   genre         String?
   notes         String?
   coverImageUrl String?
+  // Label and catalog number are separate (#164): either can be set without
+  // the other, and the catalog number is kept as typed, never checked against
+  // the label's abbreviations. Restrict: deleting a label must not silently
+  // blank the albums on it.
+  labelId          String?
+  label            label?         @relation(fields: [labelId], references: [id], onDelete: Restrict)
+  catalogNumber    String?
+  // catalogKey(catalogNumber): lowercased, spaces and dashes dropped, so
+  // `cs9914` finds `CS 9914`. Written by the service, never by a client.
+  catalogNumberKey String?
   artists       album_artist[]
   copies        copy[]
   wantItems     want_item[]
   @@index([collectionId])
   @@index([title])
+  @@index([labelId])
+  @@index([catalogNumberKey])
 }
 
 model album_artist {
@@ -119,6 +131,25 @@ model location {
   copies            copy[]
   @@index([collectionId])
   @@index([parentLocationId])
+}
+
+// A record label (#164). Global like artist and source: one list for the family.
+model label {
+  id            String               @id @default(uuid())
+  name          String
+  abbreviations label_abbreviation[]
+  albums        album[]
+}
+
+// A prefix the label used in its catalog numbers (Columbia: CL, CS). Zero or
+// more per label; two labels may share one. Only ever suggests a label for a
+// catalog number, never decides it. A pure child row, so it goes with its label.
+model label_abbreviation {
+  id           String @id @default(uuid())
+  labelId      String
+  label        label  @relation(fields: [labelId], references: [id], onDelete: Cascade)
+  abbreviation String
+  @@unique([labelId, abbreviation])
 }
 
 // Where a copy came from. Global like artist: one list for the family (#151).

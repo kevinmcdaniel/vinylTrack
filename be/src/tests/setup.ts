@@ -29,6 +29,8 @@ export async function cleanupTestData() {
   });
   await prisma.album_artist.deleteMany({ where: { artist: { name: { startsWith: T } } } });
   await prisma.album.deleteMany({ where: { title: { startsWith: T } } });
+  // After the albums that point at them; abbreviations cascade (#164).
+  await prisma.label.deleteMany({ where: { name: { startsWith: T } } });
   await prisma.artist.deleteMany({ where: { name: { startsWith: T } } });
   await prisma.collection_share.deleteMany({ where: { collection: { name: { startsWith: T } } } });
   // Locations point at a collection (#53), so they go before it — and owners

@@ -10,7 +10,8 @@
 // Wipe-and-replace: safe to re-run against a populated dev DB.
 
 import { prisma } from '../database.js';
-import { seedUsers } from './seedData.js';
+import { seedLabels, seedUsers } from './seedData.js';
+import { catalogKey } from '../common/catalog.js';
 
 async function main() {
   await prisma.want_item.deleteMany();
@@ -18,6 +19,7 @@ async function main() {
   await prisma.owner.deleteMany();
   await prisma.album_artist.deleteMany();
   await prisma.album.deleteMany();
+  await prisma.label.deleteMany(); // abbreviations cascade
   await prisma.source.deleteMany();
   await prisma.location.deleteMany();
   await prisma.collection_share.deleteMany();
@@ -65,11 +67,23 @@ async function main() {
     data: { type: 'store', name: 'Vinyl Vault', city: 'Austin', state: 'TX' },
   });
 
+  const labels: Record<string, string> = {};
+  for (const { name, abbreviations } of seedLabels) {
+    const label = await prisma.label.create({
+      data: { name, abbreviations: { create: abbreviations.map((abbreviation) => ({ abbreviation })) } },
+    });
+    labels[name] = label.id;
+  }
+  // Label and catalog number, set together here but independent fields (#164).
+  const onLabel = (name: string, catalogNumber: string) => ({
+    labelId: labels[name], catalogNumber, catalogNumberKey: catalogKey(catalogNumber),
+  });
+
   const milesDavis = await prisma.artist.create({ data: { name: 'Miles Davis', sortName: 'Davis, Miles' } });
   const callerCaller = await prisma.artist.create({ data: { name: 'Some Caller' } });
 
   const kindOfBlue = await prisma.album.create({
-    data: { collectionId: vinyl.id, title: 'Kind of Blue', format: 'LP', year: 1959, genre: 'Jazz' },
+    data: { collectionId: vinyl.id, title: 'Kind of Blue', format: 'LP', year: 1959, genre: 'Jazz', ...onLabel('Columbia', 'CL 1355') },
   });
   await prisma.album_artist.create({ data: { albumId: kindOfBlue.id, artistId: milesDavis.id } });
 
@@ -109,7 +123,7 @@ async function main() {
 
   // Known to the catalog, owned by nobody: an album-level want with no match.
   const sketches = await prisma.album.create({
-    data: { collectionId: vinyl.id, title: 'Sketches of Spain', format: 'LP', year: 1960, genre: 'Jazz' },
+    data: { collectionId: vinyl.id, title: 'Sketches of Spain', format: 'LP', year: 1960, genre: 'Jazz', ...onLabel('Columbia', 'CS 8271') },
   });
   await prisma.album_artist.create({ data: { albumId: sketches.id, artistId: milesDavis.id } });
   const coltrane = await prisma.artist.create({ data: { name: 'John Coltrane', sortName: 'Coltrane, John' } });
@@ -125,7 +139,7 @@ async function main() {
   await prisma.want_item.create({ data: { collectionId: vinyl.id, artistId: coltrane.id, priority: 'nice-to-have' } });
 
   console.log(
-    'seed: done — 4 users, 3 owners, 2 collections, 4 locations, 3 artists, 4 albums, 4 copies, 4 want items',
+    'seed: done — 4 users, 3 owners, 2 collections, 4 locations, 4 labels, 3 artists, 4 albums, 4 copies, 4 want items',
   );
 }
 
