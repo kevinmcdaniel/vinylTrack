@@ -19,6 +19,9 @@ export type Artist = {
   name: string;
   sortName: string | null;
   notes: string | null;
+  /** #168: the MusicBrainz artist this is, and person | group | unknown. */
+  musicbrainzId?: string | null;
+  kind?: 'person' | 'group' | 'unknown';
 };
 
 export type Album = {
@@ -142,6 +145,13 @@ export type AlbumWithCopies = Album & { copies: Copy[] };
 /** GET /api/artist/:id — albums are scoped to the caller's collections (#33). */
 export type ArtistDetail = Artist & {
   albums: (Album & { collection: CollectionRef })[];
+  /** Albums they're credited on (#168), by title, each role once with its tracks ([] = whole album). */
+  appearances: {
+    album: { id: string; title: string; format: string | null; year: number | null; collection: CollectionRef };
+    roles: { role: CreditRole; detail: string | null; tracks: string[] }[];
+  }[];
+  /** Groups they're in: always [] until #170. */
+  memberOf: { id: string; name: string }[];
 };
 
 /** One owned album a want matched (#8, #13): the record itself, another pressing, or one by a wanted artist. */
