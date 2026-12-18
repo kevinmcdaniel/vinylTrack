@@ -230,6 +230,13 @@ describe('GET /api/album/matches — label and catalog number', () => {
     expect(res.body.data[0]).toMatchObject({ catalogNumber: 'CL 1355', label: { id: columbia.id, name: columbia.name }, copyCount: 0 });
   });
 
+  // With no artists picked, title alone still decides (#123), so the query
+  // can't narrow to the catalog match: a title look-alike must come back too.
+  it('still matches by title alone when no artists are picked and the catalog number matches nothing', async () => {
+    const res = await matches({ title: `${T}kind of blue (MONO)`, labelId: blueNote.id, catalogNumber: 'BST 99999' });
+    expect(res.body.data.map((a: { id: string }) => a.id)).toEqual([albumId]);
+  });
+
   it('needs both: the catalog number alone, or on another label, is no match', async () => {
     expect((await matches({ title: 'Something else', catalogNumber: 'CL 1355' })).body.data).toEqual([]);
     expect((await matches({ title: 'Something else', labelId: blueNote.id, catalogNumber: 'CL 1355' })).body.data).toEqual([]);

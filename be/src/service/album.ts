@@ -171,10 +171,15 @@ export const findAlbumMatchesService = async (
   const key = normalizeTitle(title);
   const catalog = labelId ? catalogKey(query.catalogNumber) : null;
   if (!key && !catalog) return [];
-  const byArtist: Prisma.albumWhereInput = artistIds.length ? { artists: { some: { artistId: { in: artistIds } } } } : {};
+  // With artists, the candidates are albums crediting one, or (#164) on the
+  // same label and catalog number. With none, title alone decides, so every
+  // album in the collection is a candidate: an empty `{}` inside Prisma's OR
+  // matches nothing, so it never goes there.
+  const byArtist: Prisma.albumWhereInput = { artists: { some: { artistId: { in: artistIds } } } };
   const byCatalog: Prisma.albumWhereInput | null = catalog ? { labelId, catalogNumberKey: catalog } : null;
+  const narrowed = !artistIds.length ? {} : byCatalog ? { OR: [byArtist, byCatalog] } : byArtist;
   const candidates = await prisma.album.findMany({
-    where: { collectionId, ...(byCatalog ? { OR: [byArtist, byCatalog] } : byArtist) },
+    where: { collectionId, ...narrowed },
     select: {
       id: true,
       title: true,
