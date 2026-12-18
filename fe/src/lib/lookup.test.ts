@@ -181,13 +181,27 @@ describe('lookupRows — personnel', () => {
     expect(row({ ...album({}), tracks: ourTracks, credits: ours.slice(1) })).toBeDefined();
   });
 
+  it('tells a disc 2 credit from the same number on disc 1', () => {
+    const two: LookupRelease = {
+      ...withCredits,
+      tracks: [{ disc: 1, side: null, position: '1', title: 'One', lengthMs: null }, { disc: 2, side: null, position: '1', title: 'Two', lengthMs: null }],
+      people: [person('mb-lion', 'Alfred Lion')],
+      credits: [{ musicbrainzId: 'mb-lion', role: 'producer', detail: null, creditedAs: null, track: 1 }],
+    };
+    const ourTracks = [{ id: 'd1', disc: 1, side: null, position: '1', title: 'One', lengthMs: null, notes: null },
+      { id: 'd2', disc: 2, side: null, position: '1', title: 'Two', lengthMs: null, notes: null }];
+    const on = (trackId: string) => [{ id: 'c', trackId, role: 'producer' as const, detail: null, creditedAs: null, source: 'musicbrainz' as const, artist: { id: 'x', name: 'Alfred Lion' } }];
+    expect(row({ ...album({}), tracks: ourTracks, credits: on('d2') }, two)).toBeUndefined();
+    expect(row({ ...album({}), tracks: ourTracks, credits: on('d1') }, two)).toBeDefined();
+  });
+
   it('shows no row when the release has no credits', () => {
     expect(row(album({}), { ...withCredits, credits: [] })).toBeUndefined();
   });
 });
 
 describe('placeCredits', () => {
-  const tr = (position: string | null, title: string) => ({ position, title });
+  const tr = (position: string | null, title: string) => ({ disc: 1, position, title });
   const from = [tr('A1', 'Moanin’'), tr('A2', 'Are You Real?')];
 
   it('keeps the release’s indexes when its tracks are what gets saved', () => {
@@ -196,6 +210,14 @@ describe('placeCredits', () => {
 
   it('finds each track on the album’s own list by position, then title', () => {
     expect(placeCredits([0, 1, null], from, [tr('a2', 'Other'), tr(null, 'moanin’')])).toEqual({ tracks: [1, 0, null] });
+  });
+
+  it('matches a track on its own disc, never the same number on another', () => {
+    const d = (disc: number, position: string, title: string) => ({ disc, position, title });
+    const release = [d(1, '1', 'Opener'), d(2, '1', 'Second Opener')];
+    const ours = [d(1, '1', 'opener'), d(2, '1', 'Disc Two Start')];
+    expect(placeCredits([1, 0], release, ours)).toEqual({ tracks: [1, 0] });
+    expect(placeCredits([1], release, [d(1, '1', 'Opener')])).toEqual({ error: 'credits-tracks' });
   });
 
   it('refuses a track the album doesn’t have', () => {

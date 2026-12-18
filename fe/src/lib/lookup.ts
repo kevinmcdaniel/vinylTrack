@@ -113,30 +113,31 @@ export function lookupRows(album: Album & { tracks?: Track[]; credits?: Credit[]
   return rows;
 }
 
-// The album's credits and the release's, as name + role + detail + track
-// position, compared as sets.
+// The album's credits and the release's, as name + role + detail + disc +
+// track position, compared as sets.
 function sameCredits(mine: Credit[], ourTracks: Track[], release: LookupRelease): boolean {
   if (mine.length !== release.credits.length) return false;
-  const at = new Map(ourTracks.map((t) => [t.id, t.position ?? t.title]));
+  const where = (t: { disc: number; position: string | null; title: string }) => `${t.disc}:${t.position ?? t.title}`;
+  const at = new Map(ourTracks.map((t) => [t.id, where(t)]));
   const sig = (name: string, role: string, detail: string | null, where: string) => [name.trim().toLowerCase(), role, detail ?? '', where].join('|');
   const ours = new Set(mine.map((c) => sig(c.artist.name, c.role, c.detail, c.trackId ? at.get(c.trackId) ?? '?' : '')));
   const name = new Map(release.people.map((p) => [p.musicbrainzId, p.match?.name ?? p.name]));
   return release.credits.every((c) => {
     const t = c.track === null ? undefined : release.tracks[c.track];
-    return ours.has(sig(name.get(c.musicbrainzId) ?? '', c.role, c.detail, t ? t.position ?? t.title : ''));
+    return ours.has(sig(name.get(c.musicbrainzId) ?? '', c.role, c.detail, t ? where(t) : ''));
   });
 }
 
 /**
  * The release's credit track indexes on the list the album will have (#168):
- * the release's own when its tracks are applied, else the album's, found by
- * position, then title. A track the album lacks refuses the lot, rather than
+ * the release's own when its tracks are applied, else the album's, found on
+ * the same disc by position, then title. A track the album lacks refuses the lot, rather than
  * dropping someone's credit.
  */
 export function placeCredits(
   tracks: (number | null)[],
-  from: { position: string | null; title: string }[],
-  onto: { position: string | null; title: string }[],
+  from: { disc: number; position: string | null; title: string }[],
+  onto: { disc: number; position: string | null; title: string }[],
 ): { tracks: (number | null)[] } | { error: 'credits-tracks' } {
   if (from === onto) return { tracks };
   const norm = (v: string | null) => (v ?? '').trim().toLowerCase();
@@ -144,8 +145,8 @@ export function placeCredits(
   for (const i of tracks) {
     if (i === null) { out.push(null); continue; }
     const t = from[i];
-    let at = t?.position ? onto.findIndex((o) => norm(o.position) === norm(t.position)) : -1;
-    if (at < 0 && t) at = onto.findIndex((o) => norm(o.title) === norm(t.title));
+    let at = t?.position ? onto.findIndex((o) => o.disc === t.disc && norm(o.position) === norm(t.position)) : -1;
+    if (at < 0 && t) at = onto.findIndex((o) => o.disc === t.disc && norm(o.title) === norm(t.title));
     if (at < 0) return { error: 'credits-tracks' };
     out.push(at);
   }
