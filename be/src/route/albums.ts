@@ -11,7 +11,7 @@ const resolveByAlbumId = async (req: Request) => {
   return album?.collectionId ?? null;
 };
 
-const albumFields = { title: 'text', format: 'text?', year: 'parsed', genre: 'text?', notes: 'text?', coverImageUrl: 'text?', artistIds: 'ids', labelId: 'text?', catalogNumber: 'text?', musicbrainzReleaseId: 'parsed', barcode: 'parsed' } as const;
+const albumFields = { title: 'text', format: 'text?', year: 'parsed', genre: 'text?', notes: 'text?', coverImageUrl: 'text?', artistIds: 'ids', labelId: 'text?', catalogNumber: 'text?', musicbrainzReleaseId: 'parsed', barcode: 'parsed', tracks: 'parsed' } as const;
 
 export const albumRoute = express.Router();
 
