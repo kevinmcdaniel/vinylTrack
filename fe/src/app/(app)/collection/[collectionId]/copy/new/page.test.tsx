@@ -126,6 +126,13 @@ describe('/collection/[id]/copy/new?mbid=', () => {
     expect(out).toContain('Filled in from MusicBrainz');
   });
 
+  it('names a self-titled release once', async () => {
+    releaseReply = () => reply(200, { ...release, title: release.artistCredit });
+    signedIn();
+    const out = await html('c1', { mode: 'new', mbid: MB });
+    expect(out).toContain('Filled in from MusicBrainz: Art Blakey and The Jazz Messengers.');
+  });
+
   it('links New album to this collection’s lookup', async () => {
     signedIn();
     expect(await html('c1', { mode: 'new' })).toContain('href="/collection/c1/lookup"');

@@ -51,7 +51,7 @@ async function readPrefill(mbid: string | undefined): Promise<{ prefill?: AlbumP
       artistIds: release.artists.flatMap((a) => (a.match ? [a.match.id] : [])),
       labelId: release.label?.match?.id ?? null, catalogNumber: release.catalogNumber,
       musicbrainzReleaseId: release.musicbrainzReleaseId, barcode: release.barcode, coverImageUrl: release.coverImageUrl,
-      credit: [release.title, release.artistCredit].join(' · '),
+      credit: release.title === release.artistCredit ? release.title : `${release.title} · ${release.artistCredit}`,
     },
   };
 }
