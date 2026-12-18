@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ApiError } from '@/lib/apiError';
 
 // "Use this release" from add-copy's lookup (#16): add only the ticked label
@@ -9,7 +9,8 @@ vi.mock('next/navigation', () => ({
   redirect: vi.fn((url: string) => { throw new Error(`REDIRECT ${url}`); }),
 }));
 const apiPost = vi.fn();
-vi.mock('@/lib/api', () => ({ apiPost: (...a: unknown[]) => apiPost(...a) }));
+const apiGet = vi.fn();
+vi.mock('@/lib/api', () => ({ apiPost: (...a: unknown[]) => apiPost(...a), apiGet: (...a: unknown[]) => apiGet(...a) }));
 
 const { chooseRelease } = await import('./actions');
 
@@ -22,7 +23,8 @@ const form = (fields: Record<string, string | string[]>) => {
 };
 const base = { collectionId: 'c1', musicbrainzReleaseId: MB, labelName: 'Blue Note' };
 
-afterEach(() => { apiPost.mockReset(); });
+beforeEach(() => { apiGet.mockResolvedValue([]); });
+afterEach(() => { apiPost.mockReset(); apiGet.mockReset(); });
 
 describe('chooseRelease', () => {
   it('adds nothing when nothing is ticked, and opens add-copy prefilled', async () => {
@@ -55,5 +57,26 @@ describe('chooseRelease', () => {
     apiPost.mockRejectedValueOnce(new ApiError(406, 'bad'));
     await expect(chooseRelease(form({ ...base, addArtist: 'Lee Morgan' })))
       .rejects.toThrow(`REDIRECT /collection/c1/lookup/${MB}?error=invalid`);
+  });
+
+  // A retry after a refusal, or a double tap, must not add an artist twice:
+  // the BE has no duplicate check for artists.
+  it('skips a ticked artist that is already there, ignoring case', async () => {
+    apiGet.mockResolvedValue([{ id: 'ar-1', name: 'lee morgan' }]);
+    apiPost.mockResolvedValue({ id: 'x' });
+    await expect(chooseRelease(form({ ...base, addArtist: ['Lee Morgan', 'Bobby Timmons'] }))).rejects.toThrow(NEXT);
+    expect(apiGet).toHaveBeenCalledWith('/artist');
+    expect(apiPost.mock.calls).toEqual([['/artist', { name: 'Bobby Timmons' }]]);
+  });
+
+  it('skips the same name ticked twice', async () => {
+    apiPost.mockResolvedValue({ id: 'x' });
+    await expect(chooseRelease(form({ ...base, addArtist: ['Lee Morgan', 'LEE MORGAN'] }))).rejects.toThrow(NEXT);
+    expect(apiPost.mock.calls).toEqual([['/artist', { name: 'Lee Morgan' }]]);
+  });
+
+  it('asks for the artist list only when an artist is ticked', async () => {
+    await expect(chooseRelease(form(base))).rejects.toThrow(NEXT);
+    expect(apiGet).not.toHaveBeenCalled();
   });
 });
