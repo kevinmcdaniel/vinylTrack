@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ValidationError, ConflictError, NotFoundError } from '../common/errorHandler.js';
 import { routeParam } from '../common/utils.js';
 import { accessibleCollectionIds } from '../common/policy.js';
+import { parseMusicbrainzId } from '../common/fields.js';
 import {
   listArtistsService,
   getArtistService,
@@ -12,6 +13,21 @@ import {
 
 const isPrismaError = (error: unknown, code: string): boolean =>
   typeof error === 'object' && error !== null && 'code' in error && (error as { code?: string }).code === code;
+
+// #168: the MusicBrainz artist this row is, and what kind of artist.
+const ARTIST_KINDS = ['person', 'group', 'unknown'] as const;
+const parseKind = (value: unknown) => {
+  if (value === undefined) return undefined;
+  if (!(ARTIST_KINDS as readonly unknown[]).includes(value)) throw new ValidationError(`kind must be one of ${ARTIST_KINDS.join(', ')}.`);
+  return value as (typeof ARTIST_KINDS)[number];
+};
+const identity = (body: Record<string, unknown>) => ({
+  musicbrainzId: parseMusicbrainzId(body.musicbrainzId, 'musicbrainzId'),
+  kind: parseKind(body.kind),
+});
+// One MusicBrainz artist is one of ours: the unique index refuses a second.
+const duplicateId = (error: unknown) =>
+  isPrismaError(error, 'P2002') ? new ConflictError('Another artist already has that musicbrainzId.') : error;
 
 export const listArtists = async (_req: Request, res: Response, next: NextFunction) => {
   try {
@@ -38,10 +54,10 @@ export const createArtist = async (req: Request, res: Response, next: NextFuncti
   try {
     const { name, sortName, notes } = req.body;
     if (!name) throw new ValidationError('name is required.');
-    const record = await createArtistService({ name, sortName, notes });
+    const record = await createArtistService({ name, sortName, notes, ...identity(req.body) });
     res.status(201).json({ message: 'Artist created', data: record, status: 201 });
   } catch (error) {
-    next(error);
+    next(duplicateId(error));
   }
 };
 
@@ -53,10 +69,10 @@ export const updateArtist = async (req: Request, res: Response, next: NextFuncti
     const existing = await getArtistService(id);
     if (!existing) throw new NotFoundError(`Artist id:${id} not found.`);
     const { name, sortName, notes } = req.body;
-    const record = await updateArtistService(id, { name, sortName, notes });
+    const record = await updateArtistService(id, { name, sortName, notes, ...identity(req.body) });
     res.json({ message: 'Artist updated', data: record, status: 200 });
   } catch (error) {
-    next(error);
+    next(duplicateId(error));
   }
 };
 

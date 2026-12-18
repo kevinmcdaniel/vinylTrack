@@ -57,13 +57,15 @@ const appearancesOf = async (artistId: string, accessibleCollectionIds?: string[
   return [...byAlbum.values()];
 };
 
-export const createArtistService = async (data: { name: string; sortName?: string; notes?: string }) => {
+type ArtistData = { sortName?: string; notes?: string; musicbrainzId?: string | null; kind?: 'person' | 'group' | 'unknown' };
+
+export const createArtistService = async (data: ArtistData & { name: string }) => {
   return prisma.artist.create({ data });
 };
 
 export const updateArtistService = async (
   id: string,
-  data: { name?: string; sortName?: string; notes?: string },
+  data: ArtistData & { name?: string },
 ) => {
   return prisma.artist.update({ where: { id }, data });
 };
