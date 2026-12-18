@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { apiGet, apiPatch, apiPost } from '@/lib/api';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
+import { parseTracks } from '@/lib/tracks';
 import type { Label } from '@/lib/types';
 
 const enc = encodeURIComponent;
@@ -46,7 +47,8 @@ async function artistIdsFor(formData: FormData): Promise<string[]> {
 /**
  * Apply a confirmed MusicBrainz match (#16): only the ticked fields, through
  * the ordinary album update, with the release id so a later refresh is one
- * lookup. A label or artist is added only when its own row is ticked.
+ * lookup. A label or artist is added only when its own row is ticked; the
+ * track list (#167) replaces the album's whole list, in the same PATCH.
  */
 export async function applyLookup(formData: FormData) {
   const albumId = field(formData, 'albumId');
@@ -59,6 +61,13 @@ export async function applyLookup(formData: FormData) {
   if (apply.has('year')) {
     const year = Number.parseInt(field(formData, 'in_year'), 10);
     body.year = Number.isFinite(year) ? year : null;
+  }
+  // The release's whole track list (#167), in the same write as the fields.
+  if (apply.has('tracks')) {
+    const raw = formData.get('in_tracks');
+    const parsed = parseTracks(typeof raw === 'string' ? raw : '');
+    if (parsed.error) redirect(`${back}?error=invalid`);
+    body.tracks = parsed.tracks;
   }
   if (Object.keys(body).length === 1 && !apply.has('label') && !apply.has('artists')) redirect(`${back}?error=nothing`);
 

@@ -104,3 +104,31 @@ describe('lookupQueryFrom', () => {
       .toEqual({ labelId: '', catalogNumber: 'BLP 4003', barcode: '', artist: '', title: 'Moanin' });
   });
 });
+
+// #167: the release's track list is one row, never applied silently over ours.
+describe('lookupRows — tracks', () => {
+  const tracks = [
+    { disc: 1, side: 'A', position: 'A1', title: 'Moanin’', lengthMs: 575000 },
+    { disc: 1, side: 'B', position: 'B1', title: 'Blues March', lengthMs: 377000 },
+  ];
+  const withTracks = { ...release, tracks };
+  const row = (a: Album & { tracks?: unknown[] }) => lookupRows(a as Album, withTracks).find((r) => r.key === 'tracks');
+  const ours = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, disc: 1, side: null, position: `${i + 1}`, title: `t${i}`, lengthMs: null, notes: null }));
+
+  it('offers the tracks ticked when the album has none', () => {
+    expect(row(album({}))).toEqual({ key: 'tracks', name: 'Tracks', current: '', incoming: '2 tracks', ticked: true });
+    expect(row({ ...album({}), tracks: [] })).toMatchObject({ ticked: true });
+  });
+
+  it('offers to replace the album’s own, unticked', () => {
+    expect(row({ ...album({}), tracks: ours(1) })).toEqual({
+      key: 'tracks', name: 'Tracks', current: '1 track', incoming: '2 tracks', ticked: false, note: 'replaces all of yours',
+    });
+  });
+
+  it('has no row when the release has no tracks, or the album’s read the same', () => {
+    expect(lookupRows(album({}), { ...release, tracks: [] }).some((r) => r.key === 'tracks')).toBe(false);
+    const same = tracks.map((t, i) => ({ ...t, id: `t${i}`, notes: null }));
+    expect(row({ ...album({}), tracks: same })).toBeUndefined();
+  });
+});
