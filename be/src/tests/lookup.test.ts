@@ -3,6 +3,7 @@ import request from 'supertest';
 import { readFileSync } from 'node:fs';
 import { T, cleanupTestData, authHeader } from './setup.js';
 import { UpstreamError } from '../common/errorHandler.js';
+import type * as Musicbrainz from '../common/musicbrainz.js';
 
 // GET /api/lookup/musicbrainz/search and /release/:id (#16). MusicBrainz itself
 // is replaced by a fake client here, so the suite never goes out; the client's
@@ -10,7 +11,7 @@ import { UpstreamError } from '../common/errorHandler.js';
 
 const get = vi.fn<(path: string, params?: Record<string, string>) => Promise<unknown>>();
 vi.mock('../common/musicbrainz.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../common/musicbrainz.js')>()),
+  ...(await importOriginal<typeof Musicbrainz>()),
   musicbrainz: () => ({ get }),
 }));
 
