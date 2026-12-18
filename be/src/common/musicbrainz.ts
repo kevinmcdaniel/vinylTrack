@@ -13,6 +13,8 @@ const CONTACT = 'https://github.com/kevinmcdaniel/vinylTrack';
 export const MUSICBRAINZ_SPACING_MS = 1100;
 export const MUSICBRAINZ_TIMEOUT_MS = 10_000;
 const MAX_RETRY_WAIT_MS = 5000;
+// Calls allowed to wait behind the one in flight; one more is refused as busy.
+export const MUSICBRAINZ_MAX_WAITING = 5;
 
 type FetchReply = { ok: boolean; status: number; headers: { get: (name: string) => string | null }; json: () => Promise<unknown> };
 
@@ -52,13 +54,21 @@ export function createMusicbrainzClient(deps: MusicbrainzDeps): MusicbrainzClien
     nextSlot = deps.now() + MUSICBRAINZ_SPACING_MS;
   };
 
-  const once = async (url: string, resource: string): Promise<FetchReply> => {
+  // One request. The body is read inside the same try, under the same timeout
+  // signal as the fetch (Node's fetch aborts a body read with it too), so a
+  // stalled or unparseable body is an UpstreamError, never a 500, and never
+  // holds the queue past the timeout.
+  type Answer = { status: number; retryAfter: string | null; body?: unknown };
+  const once = async (url: string, resource: string): Promise<Answer> => {
     await takeSlot();
     try {
-      return await deps.fetch(url, {
+      const res = await deps.fetch(url, {
         headers: { 'User-Agent': deps.userAgent, Accept: 'application/json' },
         signal: AbortSignal.timeout(MUSICBRAINZ_TIMEOUT_MS),
       });
+      const answer: Answer = { status: res.status, retryAfter: res.headers.get('retry-after') };
+      if (res.ok) answer.body = await res.json();
+      return answer;
     } catch (error) {
       deps.log('musicbrainz', resource, error instanceof Error ? error.name : 'error');
       throw new UpstreamError('MusicBrainz lookup is unavailable right now; try again.');
@@ -74,23 +84,33 @@ export function createMusicbrainzClient(deps: MusicbrainzDeps): MusicbrainzClien
     let res = await once(url.toString(), resource);
     if (res.status === 503) {
       deps.log('musicbrainz', resource, 503);
-      const seconds = Number(res.headers.get('retry-after'));
+      const seconds = Number(res.retryAfter);
       const wait = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, MAX_RETRY_WAIT_MS) : MUSICBRAINZ_SPACING_MS;
       nextSlot = Math.max(nextSlot, deps.now() + wait);
       res = await once(url.toString(), resource);
     }
     if (res.status === 404) return null;
-    if (!res.ok) {
+    if (res.status < 200 || res.status >= 300) {
       deps.log('musicbrainz', resource, res.status);
       throw new UpstreamError('MusicBrainz lookup is busy; try again in a moment.');
     }
-    return res.json();
+    return res.body;
   };
+
+  // Calls not yet finished: the one in flight plus those waiting behind it.
+  let pending = 0;
 
   return {
     get: (path, params = {}) => {
+      // One at a time, so a burst would wait minutes, long after the person
+      // gave up: past MUSICBRAINZ_MAX_WAITING behind the one in flight, say busy now.
+      if (pending > MUSICBRAINZ_MAX_WAITING) {
+        deps.log('musicbrainz', path.split('/')[0] || path, 'queue full');
+        return Promise.reject(new UpstreamError('MusicBrainz lookup is busy; try again in a moment.'));
+      }
+      pending += 1;
       // Chained so calls run one after another; a failure doesn't stop the next.
-      const result = queue.then(() => call(path, params));
+      const result = queue.then(() => call(path, params)).finally(() => { pending -= 1; });
       queue = result.catch(() => undefined);
       return result;
     },

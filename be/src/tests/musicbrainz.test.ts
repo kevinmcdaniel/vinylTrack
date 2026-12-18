@@ -1,24 +1,24 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createMusicbrainzClient, luceneQuery, userAgentFor, type MusicbrainzDeps } from '../common/musicbrainz.js';
+import { createMusicbrainzClient, luceneQuery, userAgentFor, MUSICBRAINZ_MAX_WAITING, type MusicbrainzDeps } from '../common/musicbrainz.js';
 import { UpstreamError } from '../common/errorHandler.js';
 
 // The BE's only caller of MusicBrainz (#16). About 1 request a second per IP,
 // a descriptive User-Agent, one retry on a 503, and a log line for every
 // failure that never carries the query.
 
-type Reply = { status: number; body?: unknown; retryAfter?: string };
+type Reply = { status: number; body?: unknown; retryAfter?: string; bodyError?: Error };
 
 const setup = (replies: Reply[]) => {
   let clock = 0;
-  const calls: { url: string; at: number; headers: Record<string, string> }[] = [];
-  const fetch = vi.fn(async (url: string, init: { headers: Record<string, string> }) => {
-    calls.push({ url, at: clock, headers: init.headers });
+  const calls: { url: string; at: number; headers: Record<string, string>; signal?: AbortSignal }[] = [];
+  const fetch = vi.fn(async (url: string, init: { headers: Record<string, string>; signal?: AbortSignal }) => {
+    calls.push({ url, at: clock, headers: init.headers, signal: init.signal });
     const r = replies.shift() ?? { status: 200, body: {} };
     return {
       ok: r.status >= 200 && r.status < 300,
       status: r.status,
       headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? r.retryAfter ?? null : null) },
-      json: async () => r.body,
+      json: async () => { if (r.bodyError) throw r.bodyError; return r.body; },
     };
   });
   const sleep = vi.fn(async (ms: number) => { clock += ms; });
@@ -113,5 +113,49 @@ describe('createMusicbrainzClient', () => {
     const second = client.get('release');
     await expect(first).rejects.toBeInstanceOf(UpstreamError);
     await expect(second).resolves.toEqual({ second: true });
+  });
+
+  // Review on #171: the response body is read inside the same guarded call as
+  // the fetch, under the same timeout signal, so a stalled or broken body is an
+  // UpstreamError (503) and the queue moves on, never a 500.
+  it('sends a timeout signal with each request', async () => {
+    const { client, calls } = setup([{ status: 200, body: {} }]);
+    await client.get('release');
+    expect(calls[0]!.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it.each([
+    ['a body that is not JSON', new SyntaxError('Unexpected token <'), 'SyntaxError'],
+    ['a body that stalls past the timeout', Object.assign(new Error('aborted'), { name: 'TimeoutError' }), 'TimeoutError'],
+  ])('throws UpstreamError for %s, logging the error name, and keeps the queue moving', async (_label, bodyError, name) => {
+    const { client, log } = setup([{ status: 200, bodyError }, { status: 200, body: { next: true } }]);
+    const first = client.get('release');
+    const second = client.get('release');
+    await expect(first).rejects.toBeInstanceOf(UpstreamError);
+    expect(log).toHaveBeenCalledWith('musicbrainz', 'release', name);
+    await expect(second).resolves.toEqual({ next: true });
+  });
+
+  // Review on #171: calls run one at a time, so a burst would queue for
+  // minutes. Past MUSICBRAINZ_MAX_WAITING waiting behind the one in flight, a
+  // call is refused at once as busy, without calling out.
+  it('refuses a call at once when too many are already waiting', async () => {
+    const { client, fetch, log } = setup([]);
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    fetch.mockImplementationOnce(async () => {
+      await held;
+      return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ first: true }) };
+    });
+    const inFlight = client.get('release');
+    const waiting = Array.from({ length: MUSICBRAINZ_MAX_WAITING }, () => client.get('release'));
+    await expect(client.get('release')).rejects.toBeInstanceOf(UpstreamError);
+    expect(log).toHaveBeenCalledWith('musicbrainz', 'release', 'queue full');
+    release();
+    await expect(inFlight).resolves.toEqual({ first: true });
+    await Promise.all(waiting);
+    expect(fetch).toHaveBeenCalledTimes(1 + MUSICBRAINZ_MAX_WAITING);
+    // Room again once the queue drains.
+    await expect(client.get('release')).resolves.toEqual({});
   });
 });
