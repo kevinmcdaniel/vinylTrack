@@ -1,0 +1,31 @@
+meta {
+  name: update album (tracks invalid)
+  type: http
+  seq: 31
+}
+
+patch {
+  url: {{baseUrl}}/api/album/{{albumId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "tracks": [{ "title": " ", "lengthMs": -1 }]
+  }
+}
+
+assert {
+  res.status: eq 406
+}
+
+tests {
+  test("names the track (#167)", function() {
+    expect(res.body.message).to.match(/tracks\[0\]/);
+  });
+}

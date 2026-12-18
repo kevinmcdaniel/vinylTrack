@@ -111,6 +111,7 @@ describe('AlbumChoice', () => {
     title: 'Kind of Blue', format: 'LP', year: 1959, genre: 'Jazz', artistIds: ['ar-1'], labelId: 'l-col', catalogNumber: 'CS 8163',
     musicbrainzReleaseId: '68cf83c9-3f68-4af2-9edd-37f22d5da600', barcode: '0777', coverImageUrl: 'https://coverartarchive.org/release/x/front-500',
     credit: 'Miles Davis',
+    tracks: [{ disc: 1, position: 'A1', title: 'So What', lengthMs: 562000 }, { disc: 1, position: 'A2', title: 'Freddie Freeloader', lengthMs: null }],
   };
 
   it('fills in a new album from a lookup, carrying the release id, barcode and cover', () => {
@@ -138,5 +139,13 @@ describe('AlbumChoice', () => {
   it('links a new album to looking it up on MusicBrainz', () => {
     renderIt({ mode: 'new', lookupHref: '/collection/c1/lookup' });
     expect(screen.getByRole('link', { name: 'Look up on MusicBrainz' })).toHaveAttribute('href', '/collection/c1/lookup');
+  });
+
+  it('gives a new album an empty Tracks box, or one filled from a lookup (#167)', () => {
+    const { unmount } = render(<form><AlbumChoice collectionName="Vinyl" mode="new" artists={artists} labels={labels} createArtist={vi.fn()} createLabel={vi.fn()} searchAlbums={vi.fn()} findMatches={vi.fn(async () => [])} /></form>);
+    expect(new FormData(document.querySelector('form')!).get('tracks')).toBe('');
+    unmount();
+    renderIt({ mode: 'new', prefill });
+    expect(new FormData(document.querySelector('form')!).get('tracks')).toBe('A1 So What 9:22\nA2 Freddie Freeloader');
   });
 });

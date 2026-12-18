@@ -30,6 +30,10 @@ const release = {
   label: { name: 'Blue Note', match: null },
   artists: [{ name: 'Art Blakey & The Jazz Messengers', creditedAs: 'Art Blakey and The Jazz Messengers', musicbrainzId: 'mb-a', match: { id: 'ar-1', name: 'Art Blakey & The Jazz Messengers' } }],
   coverImageUrl: `https://coverartarchive.org/release/${MB}/front-500`,
+  tracks: [
+    { disc: 1, side: 'A', position: 'A1', title: 'Moanin’', lengthMs: 575000 },
+    { disc: 1, side: 'B', position: 'B1', title: 'Blues March', lengthMs: 377000 },
+  ],
 };
 
 const signedIn = (releaseReply: () => Response = () => reply(200, release)) => {
@@ -97,5 +101,14 @@ describe('/album/[id]/lookup/[releaseId]', () => {
   it('says MusicBrainz is busy on a 503', async () => {
     signedIn(() => reply(503));
     expect(await html()).toMatch(/MusicBrainz is busy/);
+  });
+
+  it('offers the release’s tracks, carrying them as one-per-line text (#167)', async () => {
+    signedIn();
+    const out = await html();
+    expect(out).toMatch(/<input type="checkbox" name="apply" checked="" value="tracks"\/>/);
+    expect(out).toContain('2 tracks');
+    expect(out).toContain('name="in_tracks" value="A1 Moanin’ 9:35\nB1 Blues March 6:17"');
+    expect(out).toContain('A1 Moanin’ 9:35');
   });
 });

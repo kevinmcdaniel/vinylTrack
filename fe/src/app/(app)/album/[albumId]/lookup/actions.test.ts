@@ -96,4 +96,30 @@ describe('applyLookup', () => {
     apiPatch.mockRejectedValueOnce(new ApiError(406, 'bad'));
     await expect(applyLookup(form({ ...incoming, apply: 'title' }))).rejects.toThrow(`REDIRECT /album/a-1/lookup/${MB}?error=invalid`);
   });
+
+  // #167: the whole track list, in the same PATCH as the fields.
+  it('replaces the tracks when ticked, in the same write', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(applyLookup(form({ ...incoming, in_tracks: "A1 Moanin' 9:35\nB1 Blues March 6:17", apply: ['tracks', 'genre'] })))
+      .rejects.toThrow(/^REDIRECT \/album\/a-1\?looked-up=1$/);
+    expect(apiPatch).toHaveBeenCalledTimes(1);
+    expect(apiPatch.mock.calls[0]![1]).toEqual({
+      musicbrainzReleaseId: MB, genre: 'Jazz',
+      tracks: [
+        { disc: 1, side: 'A', position: 'A1', title: "Moanin'", lengthMs: 575000, notes: null },
+        { disc: 1, side: 'B', position: 'B1', title: 'Blues March', lengthMs: 377000, notes: null },
+      ],
+    });
+  });
+
+  it('leaves the tracks alone unless ticked', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(applyLookup(form({ ...incoming, in_tracks: 'A1 Moanin', apply: ['genre'] }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.calls[0]![1]).not.toHaveProperty('tracks');
+  });
+
+  it('counts the tracks alone as something to apply', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(applyLookup(form({ ...incoming, in_tracks: 'A1 Moanin', apply: ['tracks'] }))).rejects.toThrow(/looked-up=1/);
+  });
 });

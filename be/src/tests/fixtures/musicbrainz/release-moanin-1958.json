@@ -12,7 +12,51 @@
       "track-count": 6,
       "position": 1,
       "format": "12\" Vinyl",
-      "title": ""
+      "title": "",
+      "tracks": [
+        {
+          "id": "b4f8ee0e-5d73-344d-b172-eec03535c36e",
+          "number": "A1",
+          "position": 1,
+          "title": "Moanin’",
+          "length": 575000
+        },
+        {
+          "id": "4d5c765e-35ee-3f34-bfbf-fc33d6427cf9",
+          "number": "A2",
+          "position": 2,
+          "title": "Are You Real?",
+          "length": 290000
+        },
+        {
+          "id": "950d31fe-4b06-35b8-80cf-dc2504f10f6a",
+          "number": "A3",
+          "position": 3,
+          "title": "Along Came Betty",
+          "length": 371000
+        },
+        {
+          "id": "b27798de-05f3-3aca-9cef-1efeb1326b1f",
+          "number": "B1",
+          "position": 4,
+          "title": "The Drum Thunder Suite",
+          "length": 455000
+        },
+        {
+          "id": "29c6427a-8db2-34aa-acc8-2aee13997d4d",
+          "number": "B2",
+          "position": 5,
+          "title": "Blues March",
+          "length": 377000
+        },
+        {
+          "id": "78ffb5c9-9c4b-3480-88d4-0556e0603926",
+          "number": "B3",
+          "position": 6,
+          "title": "Come Rain or Come Shine",
+          "length": 347000
+        }
+      ]
     }
   ],
   "cover-art-archive": {

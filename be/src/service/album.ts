@@ -1,6 +1,7 @@
 import { prisma } from '../database.js';
 import { ConflictError, ValidationError } from '../common/errorHandler.js';
 import { catalogKey } from '../common/catalog.js';
+import type { TrackInput } from '../common/fields.js';
 import type { Prisma } from '../generated/client/client.js';
 
 // Every album row carries its label as { id, name } (#164), or null.
@@ -106,11 +107,29 @@ export const listAlbumsService = async (
   return albums.map(flattenArtists);
 };
 
+// The album read's track list (#167): disc, then the order it was written in.
+const withTracks = {
+  tracks: {
+    select: { id: true, disc: true, side: true, position: true, title: true, lengthMs: true, notes: true } as const,
+    orderBy: [{ disc: 'asc' as const }, { sortOrder: 'asc' as const }],
+  },
+} satisfies Prisma.albumInclude;
+
+// A track list is always written whole (#167): the given list replaces the
+// album's, sortOrder from its position in the list.
+const trackRows = (tracks: TrackInput[]) => tracks.map((t, sortOrder) => ({ ...t, sortOrder }));
+const replaceTracks = async (db: Prisma.TransactionClient, albumId: string, tracks: TrackInput[] | undefined) => {
+  if (tracks === undefined) return;
+  await db.track.deleteMany({ where: { albumId } });
+  if (tracks.length) await db.track.createMany({ data: trackRows(tracks).map((t) => ({ ...t, albumId })) });
+};
+
 export const getAlbumService = async (id: string) => {
   const album = await prisma.album.findUnique({
     where: { id },
     include: {
       ...withArtists,
+      ...withTracks,
       // kind lets the UI de-emphasize condition/source for digital collections (#14).
       collection: { select: { id: true, name: true, kind: true } },
       ...withCopies,
@@ -132,18 +151,20 @@ export type NewAlbum = LabelFields & {
   artistIds?: string[];
   musicbrainzReleaseId?: string | null;
   barcode?: string | null;
+  tracks?: TrackInput[];
 };
 
 // One album insert for every path that makes one (#123): plain create, found-it
 // and add-copy, the last two inside their own transaction. Credits each artist once.
 export const createAlbumWith = async (db: Prisma.TransactionClient, data: NewAlbum) => {
-  const { artistIds, labelId, catalogNumber, ...albumData } = data;
+  const { artistIds, labelId, catalogNumber, tracks, ...albumData } = data;
   const unique = [...new Set(artistIds ?? [])];
   const album = await db.album.create({
     data: {
       ...albumData,
       ...(await labelData(db, { labelId, catalogNumber })),
       ...(unique.length ? { artists: { create: unique.map((artistId) => ({ artistId })) } } : {}),
+      ...(tracks?.length ? { tracks: { create: trackRows(tracks) } } : {}),
     },
     include: withArtists,
     omit: omitCatalogKey,
@@ -218,15 +239,17 @@ export const updateAlbumService = async (
     artistIds?: string[];
     musicbrainzReleaseId?: string | null;
     barcode?: string | null;
+    tracks?: TrackInput[];
   },
 ) => {
-  const { artistIds, labelId, catalogNumber, ...albumData } = data;
+  const { artistIds, labelId, catalogNumber, tracks, ...albumData } = data;
   const album = await prisma.$transaction(async (tx) => {
     const label = await labelData(tx, { labelId, catalogNumber });
     if (artistIds) {
       await tx.album_artist.deleteMany({ where: { albumId: id } });
       await tx.album_artist.createMany({ data: artistIds.map((artistId) => ({ albumId: id, artistId })) });
     }
+    await replaceTracks(tx, id, tracks);
     return tx.album.update({ where: { id }, data: { ...albumData, ...label }, include: withArtists, omit: omitCatalogKey });
   });
   return flattenArtists(album);

@@ -56,11 +56,55 @@ export const parsePrice = (value: unknown): string | null | undefined => {
 // (`copies: { connect }`). Anything not listed here is a 406.
 const ALBUM_FIELDS = [
   'title', 'format', 'year', 'genre', 'notes', 'coverImageUrl', 'artistIds', 'labelId', 'catalogNumber',
-  'musicbrainzReleaseId', 'barcode',
+  'musicbrainzReleaseId', 'barcode', 'tracks',
 ] as const;
 export type AlbumFields = {
   title: string; format?: string; year?: number | null; genre?: string; notes?: string; coverImageUrl?: string; artistIds?: string[];
   labelId?: string | null; catalogNumber?: string | null; musicbrainzReleaseId?: string | null; barcode?: string | null;
+  tracks?: TrackInput[];
+};
+
+// One track as an album write carries it (#167). Order is the list's order.
+export type TrackInput = { disc: number; side: string | null; position: string | null; title: string; lengthMs: number | null; notes: string | null };
+const TRACK_FIELDS = ['disc', 'side', 'position', 'title', 'lengthMs', 'notes'] as const;
+export const MAX_TRACKS = 200;
+
+// An album's track list (#167), always the whole list: undefined leaves it
+// alone, null or [] clears it. Text is trimmed and a blank side, position or
+// notes is null; the title is required. Each refusal names the track.
+export const parseTracks = (value: unknown, field = 'tracks'): TrackInput[] | undefined => {
+  if (value === undefined) return undefined;
+  if (value === null) return [];
+  if (!Array.isArray(value)) throw new ValidationError(`${field} must be a list of tracks.`);
+  if (value.length > MAX_TRACKS) throw new ValidationError(`${field}: at most ${MAX_TRACKS} tracks.`);
+  return value.map((track: unknown, i) => {
+    const at = `${field}[${i}]`;
+    if (typeof track !== 'object' || track === null || Array.isArray(track)) throw new ValidationError(`${at} must be an object.`);
+    assertOnlyFields(track, TRACK_FIELDS, (m) => new ValidationError(`${at}: ${m}`));
+    const { disc, side, position, title, lengthMs, notes } = track as Record<string, unknown>;
+    const text = (v: unknown, name: string) => {
+      if (isUnset(v)) return null;
+      if (typeof v !== 'string') throw new ValidationError(`${at}.${name} must be text.`);
+      return v.trim() || null;
+    };
+    const count = (v: unknown, name: string, min: number) => {
+      if (isUnset(v)) return null;
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > 2_147_483_647) {
+        throw new ValidationError(`${at}.${name} must be a whole number of at least ${min}.`);
+      }
+      return v;
+    };
+    const name = text(title, 'title');
+    if (!name) throw new ValidationError(`${at}.title is required.`);
+    return {
+      disc: count(disc, 'disc', 1) ?? 1,
+      side: text(side, 'side'),
+      position: text(position, 'position'),
+      title: name,
+      lengthMs: count(lengthMs, 'lengthMs', 0),
+      notes: text(notes, 'notes'),
+    };
+  });
 };
 
 // album.catalogNumber (#164): kept as typed, trimmed; blank clears it. Never
@@ -93,7 +137,7 @@ export const parseBarcode = (value: unknown, field = 'barcode'): string | null |
 export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ValidationError(`${field} must be an object.`);
   assertOnlyFields(value, ALBUM_FIELDS, (m) => new ValidationError(`${field}: ${m}`));
-  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode } =
+  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode, tracks } =
     value as Record<string, unknown>;
   if (artistIds !== undefined && !(Array.isArray(artistIds) && artistIds.every((id) => typeof id === 'string'))) {
     throw new ValidationError(`${field}.artistIds must be a list of ids.`);
@@ -117,6 +161,7 @@ export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields =
     catalogNumber: parseCatalogNumber(catalogNumber, `${field}.catalogNumber`),
     musicbrainzReleaseId: parseMusicbrainzId(musicbrainzReleaseId, `${field}.musicbrainzReleaseId`),
     barcode: parseBarcode(barcode, `${field}.barcode`),
+    tracks: parseTracks(tracks, `${field}.tracks`),
   };
 };
 

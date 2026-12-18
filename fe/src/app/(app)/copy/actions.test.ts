@@ -258,6 +258,34 @@ describe('addCopy', () => {
   });
 });
 
+// #167: a new album's track list, as one-per-line text.
+describe('addCopy — tracks', () => {
+  const copyFields = { collectionId: 'c-1', locationId: 'l-1', ownerId: 'o-1' };
+
+  it('sends a new album’s parsed tracks', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-1', albumId: 'a-new' });
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Moanin', tracks: "A1 Moanin' 9:35" }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1].album.tracks).toEqual([
+      { disc: 1, side: 'A', position: 'A1', title: "Moanin'", lengthMs: 575000, notes: null },
+    ]);
+  });
+
+  it('sends no tracks for empty text, or with an existing album', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-1', albumId: 'a-1' });
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Blue', tracks: ' ' }))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.calls[0]![1].album).not.toHaveProperty('tracks');
+    await expect(addCopy(form({ ...copyFields, albumMode: 'existing', albumId: 'a-1', tracks: 'A1 x' }))).rejects.toThrow('REDIRECT');
+    expect(JSON.stringify(apiPost.mock.calls[1]![1])).not.toContain('tracks');
+  });
+
+  it('sends a line with no title back, naming the line, keeping the lookup', async () => {
+    const mbid = '68cf83c9-3f68-4af2-9edd-37f22d5da600';
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Moanin', musicbrainzReleaseId: mbid, tracks: 'A1 x\nA2 4:50' })))
+      .rejects.toThrow(`REDIRECT /collection/c-1/copy/new?error=tracks-no-title&mode=new&mbid=${mbid}&line=2`);
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+});
+
 describe('searchAlbums', () => {
   it('asks for this collection\'s albums by title, up to 20, as picker rows', async () => {
     apiGet.mockResolvedValue(Array.from({ length: 25 }, (_, i) => ({ id: `a-${i}`, title: `T${i}`, year: 1970, artists: [{ id: 'ar', name: 'Miles' }] })));

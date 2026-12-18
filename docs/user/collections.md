@@ -51,12 +51,16 @@ If the label isn't in the list, type its name in **Find or add a label**, tap **
 
 The whole family shares one list of labels. To see it, fix a label's name, or add or remove the abbreviations its catalog numbers start with (Columbia used both CL and CS), tap your name at the top right, then **Labels**. Only a family admin can delete a label, and only when no album is on it.
 
+### Tracks
+
+An album's tracks show on its page, by side. To type or change them, open the album's **Edit** page and use the **Tracks** box: one track per line, like `A1 Moanin' 9:35`. The position and length are optional, but every line needs a title. A line saying `Disc 2` starts the next record of a set, and anything after ` | ` is a note. Saving replaces the whole list. New album on **Add copy** has the same box.
+
 ### Look it up on MusicBrainz
 
 Instead of typing everything in, open the album's **Edit** page and tap **Look up on MusicBrainz**. It searches with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
 
-Pick the pressing you have from the list. The next screen shows each thing MusicBrainz has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. Tap **Use ticked fields** and nothing else changes.
+Pick the pressing you have from the list. The next screen shows each thing MusicBrainz has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. MusicBrainz's track list is one row: it starts ticked when the album has no tracks, and unticked when it has some, since it replaces them all. Tap **Use ticked fields** and nothing else changes.
 
-Adding a copy of an album that isn't in the collection yet? Pick **New album** on **Add copy**, then tap **Look up on MusicBrainz** before filling in anything else: the form starts over when you come back. Search by catalog number, barcode, or artist and title, and pick the pressing you have. The next screen shows what MusicBrainz has; a label or artist we don't have yet starts ticked, so it's added for you. Tap **Use this release** and you're back on **Add copy** with the album filled in. Change anything you like, fill in where the copy lives and whose it is, and tap **Add copy**.
+Adding a copy of an album that isn't in the collection yet? Pick **New album** on **Add copy**, then tap **Look up on MusicBrainz** before filling in anything else: the form starts over when you come back. Search by catalog number, barcode, or artist and title, and pick the pressing you have. The next screen shows what MusicBrainz has; a label or artist we don't have yet starts ticked, so it's added for you. Tap **Use this release** and you're back on **Add copy** with the album filled in, tracks included. Change anything you like, fill in where the copy lives and whose it is, and tap **Add copy**.
 
 An album you don't have yet goes on the [want list](want-list.md) instead.

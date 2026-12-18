@@ -45,7 +45,7 @@ single file).
 Files:
 - `be/src/prisma/schema.prisma` — generator + datasource only, no models
 - `be/src/prisma/collection.prisma` — every model (`user`, `collection`, `collection_share`,
-  `artist`, `album`, `album_artist`, `location`, `owner`, `source`, `label`, `label_abbreviation`,
+  `artist`, `album`, `album_artist`, `location`, `owner`, `source`, `label`, `label_abbreviation`, `track`,
   `copy`, `want_item`, `verification_token`)
 
 `schema.prisma` having no models does not mean there are none — check `collection.prisma`

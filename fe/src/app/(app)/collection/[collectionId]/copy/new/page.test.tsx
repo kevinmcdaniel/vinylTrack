@@ -26,6 +26,7 @@ const release = {
   label: { name: 'Columbia', match: { id: 'l-col', name: 'Columbia' } },
   artists: [{ name: 'Miles Davis', creditedAs: 'Miles Davis', musicbrainzId: 'mb-m', match: { id: 'ar-1', name: 'Miles Davis' } }],
   coverImageUrl: `https://coverartarchive.org/release/${MB}/front-500`,
+  tracks: [{ disc: 1, side: 'A', position: 'A1', title: 'Moanin’', lengthMs: 575000 }],
 };
 const albums = [{ id: 'a-1', title: 'Kind of Blue', year: 1959, artists: [{ id: 'ar-1', name: 'Miles Davis' }] }];
 
@@ -153,5 +154,21 @@ describe('/collection/[id]/copy/new?mbid=', () => {
     const fetch = signedIn();
     await html('c1', { mode: 'new', mbid: 'nope' });
     expect(fetch.mock.calls.some(([u]) => String(u).includes('/lookup/'))).toBe(false);
+  });
+});
+
+// #167: a new album's tracks, filled in from the release or typed.
+describe('/collection/[id]/copy/new — tracks', () => {
+  beforeEach(() => { stubAppEnv(); releaseReply = () => reply(200, release); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('fills the Tracks box from the release', async () => {
+    signedIn();
+    expect(await html('c1', { mode: 'new', mbid: MB })).toMatch(/<textarea name="tracks"[^>]*>A1 Moanin’ 9:35<\/textarea>/);
+  });
+
+  it('names a track line with no title', async () => {
+    signedIn();
+    expect(await html('c1', { mode: 'new', error: 'tracks-no-title', line: '3' })).toContain('Track line 3 has no title');
   });
 });

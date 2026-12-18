@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { albumFormat, toCandidate, toReleaseFields, type MbRelease } from '../service/lookup.js';
+import { albumFormat, toCandidate, toReleaseFields, tracksOf, type MbRelease } from '../service/lookup.js';
 
 // Mapping MusicBrainz releases to our shapes (#16), against real responses for
 // Moanin' (Blue Note BLP 4003), trimmed: the search returns the 1958 LP and
@@ -81,6 +81,7 @@ describe('toReleaseFields', () => {
         match: null,
       }],
       coverImageUrl: `https://coverartarchive.org/release/${LP}/front-500`,
+      tracks: expect.any(Array),
     });
   });
 
@@ -116,5 +117,46 @@ describe('toReleaseFields', () => {
     const fields = toReleaseFields(duo, [], [{ id: 'jc', name: 'john coltrane' }]);
     expect(fields.artistCredit).toBe('Miles Davis & John Coltrane');
     expect(fields.artists.map((a) => [a.name, a.match?.id ?? null])).toEqual([['Miles Davis', null], ['John Coltrane', 'jc']]);
+  });
+});
+
+// #167: a release's track list as album tracks. The printed number is the
+// position; its leading letters are the side; the medium is the disc.
+describe('tracksOf', () => {
+  it('maps the 1958 LP’s six tracks, sides from the printed numbers', () => {
+    expect(tracksOf(release)).toEqual([
+      { disc: 1, side: 'A', position: 'A1', title: 'Moanin’', lengthMs: 575000 },
+      { disc: 1, side: 'A', position: 'A2', title: 'Are You Real?', lengthMs: 290000 },
+      { disc: 1, side: 'A', position: 'A3', title: 'Along Came Betty', lengthMs: 371000 },
+      { disc: 1, side: 'B', position: 'B1', title: 'The Drum Thunder Suite', lengthMs: 455000 },
+      { disc: 1, side: 'B', position: 'B2', title: 'Blues March', lengthMs: 377000 },
+      { disc: 1, side: 'B', position: 'B3', title: 'Come Rain or Come Shine', lengthMs: 347000 },
+    ]);
+  });
+
+  it('gives a CD no side, numbers each disc, and a missing length null', () => {
+    const cd: MbRelease = { id: 'x', title: 'x', media: [
+      { position: 1, tracks: [{ number: '1', position: 1, title: 'One', length: 1000 }] },
+      { position: 2, tracks: [{ number: '1', position: 1, title: 'Two', length: null }, { number: 'a2', position: 2, title: 'Odd', length: 2000 }] },
+    ] };
+    expect(tracksOf(cd)).toEqual([
+      { disc: 1, side: null, position: '1', title: 'One', lengthMs: 1000 },
+      { disc: 2, side: null, position: '1', title: 'Two', lengthMs: null },
+      { disc: 2, side: 'A', position: 'a2', title: 'Odd', lengthMs: 2000 },
+    ]);
+  });
+
+  it('is [] when MusicBrainz sent no tracks', () => {
+    expect(tracksOf({ id: 'x', title: 'x', media: [{ format: 'CD' }] })).toEqual([]);
+    expect(tracksOf({ id: 'x', title: 'x' })).toEqual([]);
+  });
+
+  it('keeps at most 200, the most an album write takes', () => {
+    const many: MbRelease = { id: 'x', title: 'x', media: [{ position: 1, tracks: Array.from({ length: 250 }, (_, i) => ({ number: `${i + 1}`, position: i + 1, title: `t${i}` })) }] };
+    expect(tracksOf(many)).toHaveLength(200);
+  });
+
+  it('comes with the release fields', () => {
+    expect(toReleaseFields(release, [], []).tracks).toHaveLength(6);
   });
 });

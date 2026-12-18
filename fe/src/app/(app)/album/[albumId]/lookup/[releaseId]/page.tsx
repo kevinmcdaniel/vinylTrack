@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { lookupRows, type LookupRow } from '@/lib/lookup';
+import { formatLength, formatTracks } from '@/lib/tracks';
 import type { AlbumDetail, LookupRelease } from '@/lib/types';
 import FormError from '@/ui/FormError';
 import { applyLookup } from '../actions';
@@ -88,6 +89,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
           <input type="hidden" name="in_year" value={release.year?.toString() ?? ''} />
           <input type="hidden" name="in_labelName" value={release.label?.name ?? ''} />
           <input type="hidden" name="in_labelId" value={release.label?.match?.id ?? ''} />
+          <input type="hidden" name="in_tracks" value={formatTracks(release.tracks.map((t) => ({ ...t, notes: null })))} />
           {release.artists.map((a, i) => (
             <span key={i} hidden>
               <input type="hidden" name="in_artistName" value={a.name} />
@@ -107,6 +109,13 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
                   <div className="flex flex-col gap-1"><span className="text-xs text-text-muted">Now</span><Value row={row} side="current" /></div>
                   <div className="flex flex-col gap-1"><span className="text-xs text-text-muted">MusicBrainz</span><Value row={row} side="incoming" /></div>
                 </div>
+                {row.key === 'tracks' && (
+                  <ol className="flex flex-col font-mono text-xs text-text-muted">
+                    {release.tracks.map((t, i) => (
+                      <li key={i}>{[t.position, t.title, formatLength(t.lengthMs)].filter(Boolean).join(' ')}</li>
+                    ))}
+                  </ol>
+                )}
               </li>
             ))}
           </ul>

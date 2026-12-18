@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
+import { parseTracks, sameTrackText } from '@/lib/tracks';
 import type { Label, LabelAbbreviation } from '@/lib/types';
 
 const field = (formData: FormData, name: string) => {
@@ -38,6 +39,17 @@ export async function updateAlbum(formData: FormData) {
   body.artistIds = artistIds(formData);
   // Two separate fields (#164); a form without them leaves both alone.
   for (const name of ['labelId', 'catalogNumber']) if (formData.has(name)) body[name] = field(formData, name) || null;
+  // The whole track list (#167), when the form has the box and its text
+  // changed; empty text clears it. Unchanged text is never sent back: it
+  // rounds lengths to the second and can't hold every title.
+  const raw = formData.get('tracks');
+  const original = formData.get('tracksOriginal');
+  const changed = typeof original !== 'string' || !sameTrackText(String(raw ?? ''), original);
+  if (formData.has('tracks') && changed) {
+    const parsed = parseTracks(typeof raw === 'string' ? raw : '');
+    if (parsed.error) redirect(`/album/${enc(id)}/edit?error=tracks-${parsed.error}&line=${parsed.line}`);
+    body.tracks = parsed.tracks;
+  }
   const code = await attempt(() => apiPatch(`/album/${enc(id)}`, body));
   redirect(code ? `/album/${enc(id)}/edit?error=${code}` : `/album/${enc(id)}`);
 }

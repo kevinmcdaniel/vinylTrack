@@ -1,0 +1,28 @@
+meta {
+  name: get album by id (tracks)
+  type: http
+  seq: 30
+}
+
+get {
+  url: {{baseUrl}}/api/album/{{albumId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+tests {
+  test("returns the track list in order, disc 1 by default (#167)", function() {
+    const tracks = res.body.data.tracks;
+    expect(tracks.map((t) => t.position)).to.eql(["A1", "B1"]);
+    expect(tracks[0]).to.include({ disc: 1, side: "A", title: "_BRUNO_ First", lengthMs: 575000, notes: null });
+    expect(tracks[1].lengthMs).to.equal(null);
+  });
+}

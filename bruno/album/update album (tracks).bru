@@ -1,0 +1,29 @@
+meta {
+  name: update album (tracks)
+  type: http
+  seq: 29
+}
+
+patch {
+  url: {{baseUrl}}/api/album/{{albumId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "tracks": [
+      { "side": "A", "position": "A1", "title": "_BRUNO_ First", "lengthMs": 575000 },
+      { "side": "B", "position": "B1", "title": "_BRUNO_ Second" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}

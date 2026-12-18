@@ -86,11 +86,31 @@ model album {
   artists       album_artist[]
   copies        copy[]
   wantItems     want_item[]
+  tracks        track[]
   @@index([collectionId])
   @@index([title])
   @@index([labelId])
   @@index([catalogNumberKey])
   @@index([musicbrainzReleaseId])
+}
+
+// One track on an album (#167), in the album's order. Collection-scoped
+// through its album, like a copy. The track list is written as a whole: an
+// album write that carries tracks replaces them all. Cascade is the one
+// exception to "nothing cascades" (#36): a track is part of its album and
+// nothing else points at it (until credits, #168).
+model track {
+  id        String  @id @default(uuid())
+  albumId   String
+  album     album   @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  disc      Int     @default(1)
+  side      String? // A, B, ... ; CDs and digital albums have none
+  position  String? // as printed: A1, B3, 1, 12
+  sortOrder Int     // order within the album
+  title     String
+  lengthMs  Int?
+  notes     String?
+  @@index([albumId, disc, sortOrder])
 }
 
 model album_artist {

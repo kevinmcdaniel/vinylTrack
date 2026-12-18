@@ -1,4 +1,5 @@
-import type { Album, LookupRelease, LookupSearchedBy } from './types';
+import { formatTracks } from './tracks';
+import type { Album, LookupRelease, LookupSearchedBy, Track } from './types';
 
 /**
  * The MusicBrainz lookup's pure halves (#16): what the search starts from, and
@@ -36,7 +37,7 @@ export function lookupQuery(album: Album, params: Params): LookupQuery {
 
 export const canSearch = (q: LookupQuery) => !!(q.catalogNumber || q.barcode || q.title);
 
-export type LookupField = 'title' | 'year' | 'format' | 'genre' | 'barcode' | 'catalogNumber' | 'label' | 'artists' | 'coverImageUrl';
+export type LookupField = 'title' | 'year' | 'format' | 'genre' | 'barcode' | 'catalogNumber' | 'label' | 'artists' | 'coverImageUrl' | 'tracks';
 export type LookupRow = { key: LookupField; name: string; current: string; incoming: string; ticked: boolean; note?: string };
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -47,7 +48,7 @@ const names = (list: { name: string }[]) => list.map((a) => a.name).join(', ');
  * A row starts ticked only when the album has nothing there: filling a blank
  * is safe, replacing what someone typed is a choice.
  */
-export function lookupRows(album: Album, release: LookupRelease): LookupRow[] {
+export function lookupRows(album: Album & { tracks?: Track[] }, release: LookupRelease): LookupRow[] {
   const rows: LookupRow[] = [];
   const add = (key: LookupField, name: string, current: string, incoming: string, note?: string) => {
     if (!incoming || same(current, incoming)) return;
@@ -82,6 +83,17 @@ export function lookupRows(album: Album, release: LookupRelease): LookupRow[] {
   }
 
   add('coverImageUrl', 'Cover', album.coverImageUrl ?? '', release.coverImageUrl ?? '');
+
+  // The whole track list (#167), one row. Replacing tracks someone typed is
+  // never silent: it starts unticked and says so.
+  const ours = album.tracks ?? [];
+  if (release.tracks.length && formatTracks(ours.map((t) => ({ ...t, notes: null }))) !== formatTracks(release.tracks.map((t) => ({ ...t, notes: null })))) {
+    const count = (n: number) => (n === 1 ? '1 track' : `${n} tracks`);
+    rows.push({
+      key: 'tracks', name: 'Tracks', current: ours.length ? count(ours.length) : '', incoming: count(release.tracks.length),
+      ticked: ours.length === 0, ...(ours.length ? { note: 'replaces all of yours' } : {}),
+    });
+  }
   return rows;
 }
 

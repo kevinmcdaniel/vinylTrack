@@ -5,6 +5,7 @@ import { locationPath, showsPhysicalDetail } from '@/lib/filters';
 import CopyRow from '@/ui/CopyRow';
 import EmptyState from '@/ui/EmptyState';
 import type { AlbumDetail } from '@/lib/types';
+import TrackList from '@/ui/TrackList';
 
 export const dynamic = 'force-dynamic';
 
@@ -101,6 +102,8 @@ export default async function AlbumPage({ params, searchParams }: Props) {
           </ul>
         )}
       </section>
+
+      <TrackList tracks={album.tracks ?? []} />
     </div>
   );
 }
