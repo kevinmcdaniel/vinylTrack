@@ -5,6 +5,7 @@
 // row of ours they match by name (ignoring case, compared in JS), or `null`
 // when the confirm screen would have to offer to add one.
 import { prisma } from '../database.js';
+import { MAX_TRACKS } from '../common/fields.js';
 import { luceneQuery, musicbrainz } from '../common/musicbrainz.js';
 
 const COVER = 'https://coverartarchive.org/release';
@@ -20,7 +21,13 @@ export type MbRelease = {
   country?: string;
   barcode?: string | null;
   'track-count'?: number;
-  media?: { format?: string | null; 'track-count'?: number }[];
+  media?: {
+    format?: string | null;
+    'track-count'?: number;
+    position?: number;
+    // Only with inc=recordings (#167). `number` is as printed: A1, B3, 1.
+    tracks?: { number?: string; position?: number; title: string; length?: number | null }[];
+  }[];
   'label-info'?: { 'catalog-number'?: string | null; label?: { id: string; name: string } }[];
   'artist-credit'?: MbArtistCredit[];
   'cover-art-archive'?: { front?: boolean };
@@ -79,6 +86,18 @@ const topGenre = (release: MbRelease) => {
   return top ? top.name.charAt(0).toUpperCase() + top.name.slice(1) : null;
 };
 
+// A release's track list as album tracks (#167): the printed number is the
+// position, its leading letters the side (none on a CD), the medium the disc.
+// At most MAX_TRACKS, the most an album write takes.
+export const tracksOf = (release: MbRelease) =>
+  (release.media ?? [])
+    .flatMap((medium, i) => (medium.tracks ?? []).map((track) => {
+      const position = blankToNull(track.number) ?? (track.position ? String(track.position) : null);
+      const side = position?.match(/^([a-z]+)\d/i)?.[1]?.toUpperCase() ?? null;
+      return { disc: medium.position ?? i + 1, side, position, title: track.title, lengthMs: track.length ?? null };
+    }))
+    .slice(0, MAX_TRACKS);
+
 export const toReleaseFields = (release: MbRelease, labels: Row[], artists: Row[]) => {
   const [firstLabel] = labelsOf(release);
   const year = Number.parseInt(release.date ?? '', 10);
@@ -103,6 +122,7 @@ export const toReleaseFields = (release: MbRelease, labels: Row[], artists: Row[
       match: artists.find((a) => sameName(a.name, credit.artist.name) || sameName(a.name, credit.name)) ?? null,
     })),
     coverImageUrl: release['cover-art-archive']?.front ? `${COVER}/${release.id}/front-500` : null,
+    tracks: tracksOf(release),
   };
 };
 export type ReleaseFields = ReturnType<typeof toReleaseFields>;
@@ -132,7 +152,7 @@ export const searchReleasesService = async (input: SearchInput) => {
 // `null` when MusicBrainz has no such release.
 export const getReleaseService = async (musicbrainzReleaseId: string) => {
   const release = (await musicbrainz().get(`release/${musicbrainzReleaseId}`, {
-    inc: 'artist-credits+labels+release-groups+media+genres',
+    inc: 'artist-credits+labels+release-groups+media+genres+recordings',
   })) as MbRelease | null;
   if (!release) return null;
 
