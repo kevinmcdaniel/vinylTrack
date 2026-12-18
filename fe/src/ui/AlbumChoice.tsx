@@ -185,7 +185,7 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
           </div>
         ) : lookupHref && (
           <p className="text-sm text-text-muted">
-            Have the record in hand? <Link href={lookupHref} className="text-primary underline">Look up on MusicBrainz</Link> by catalog number or barcode to fill this in.
+            Have the record in hand? <Link href={lookupHref} className="text-primary underline">Look up on MusicBrainz</Link> by catalog number or barcode to fill this in. Do it first: the form starts over when you come back.
           </p>
         )}
         <label className={label}>
