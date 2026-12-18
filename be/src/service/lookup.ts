@@ -7,6 +7,7 @@
 import { prisma } from '../database.js';
 import { MAX_TRACKS } from '../common/fields.js';
 import { luceneQuery, musicbrainz } from '../common/musicbrainz.js';
+import { UpstreamError } from '../common/errorHandler.js';
 
 const COVER = 'https://coverartarchive.org/release';
 const SEARCH_LIMIT = '10';
@@ -50,7 +51,7 @@ export type MbRelease = {
 };
 
 type Row = { id: string; name: string };
-type ArtistRow = Row & { musicbrainzId?: string | null };
+type ArtistRow = Row & { musicbrainzId?: string | null; kind?: string };
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const blankToNull = (value: string | null | undefined) => value?.trim() || null;
@@ -186,14 +187,15 @@ export const creditsOf = (release: MbRelease): { people: ReleasePerson[]; credit
 // the same name and no id yet, offered on the confirm screen, never assumed.
 // A same-name artist that is another MusicBrainz artist is not a match.
 const matchPerson = (person: { musicbrainzId: string; names: string[] }, artists: ArtistRow[]) => {
+  // `kind` is ours, so adopting a name match never overwrites one someone set.
   const byId = artists.find((a) => a.musicbrainzId === person.musicbrainzId);
-  if (byId) return { id: byId.id, name: byId.name, by: 'musicbrainz' as const };
+  if (byId) return { id: byId.id, name: byId.name, kind: byId.kind ?? 'unknown', by: 'musicbrainz' as const };
   const byName = artists.find((a) => !a.musicbrainzId && person.names.some((n) => sameName(a.name, n)));
-  return byName ? { id: byName.id, name: byName.name, by: 'name' as const } : null;
+  return byName ? { id: byName.id, name: byName.name, kind: byName.kind ?? 'unknown', by: 'name' as const } : null;
 };
 
-export const toReleaseFields = (release: MbRelease, labels: Row[], artists: ArtistRow[]) => {
-  const { people, credits } = creditsOf(release);
+export const toReleaseFields = (release: MbRelease, labels: Row[], artists: ArtistRow[], personnelSkipped = false) => {
+  const { people, credits } = personnelSkipped ? { people: [], credits: [] } : creditsOf(release);
   const [firstLabel] = labelsOf(release);
   const year = Number.parseInt(release.date ?? '', 10);
   return {
@@ -220,6 +222,9 @@ export const toReleaseFields = (release: MbRelease, labels: Row[], artists: Arti
     tracks: tracksOf(release),
     people: people.map((p) => ({ ...p, match: matchPerson({ musicbrainzId: p.musicbrainzId, names: [p.name] }, artists) })),
     credits,
+    // The personnel wasn't read (#168): the full read failed and the release
+    // was read again without it. The confirm screen says so.
+    personnelSkipped,
   };
 };
 export type ReleaseFields = ReturnType<typeof toReleaseFields>;
@@ -246,11 +251,27 @@ export const searchReleasesService = async (input: SearchInput) => {
   return { searchedBy: null, candidates: [] as Candidate[] };
 };
 
+const BASE_INC = 'artist-credits+labels+release-groups+media+genres+recordings';
+const PERSONNEL_INC = '+artist-rels+recording-level-rels+work-rels+work-level-rels';
+
+// The relationship includes (#168) make a much heavier read. When it fails
+// upstream (a timeout, a 5xx), the release is read once more without them, so
+// the fields and tracks still come; a busy queue would refuse that too, so it
+// isn't retried.
+const readRelease = async (musicbrainzReleaseId: string) => {
+  const read = (inc: string) => musicbrainz().get(`release/${musicbrainzReleaseId}`, { inc }) as Promise<MbRelease | null>;
+  try {
+    return { release: await read(BASE_INC + PERSONNEL_INC), personnelSkipped: false };
+  } catch (error) {
+    if (!(error instanceof UpstreamError) || /busy/i.test(error.message)) throw error;
+    console.warn('[lookup] release read with personnel failed; reading without it:', error.name);
+    return { release: await read(BASE_INC), personnelSkipped: true };
+  }
+};
+
 // `null` when MusicBrainz has no such release.
 export const getReleaseService = async (musicbrainzReleaseId: string) => {
-  const release = (await musicbrainz().get(`release/${musicbrainzReleaseId}`, {
-    inc: 'artist-credits+labels+release-groups+media+genres+recordings+artist-rels+recording-level-rels+work-rels+work-level-rels',
-  })) as MbRelease | null;
+  const { release, personnelSkipped } = await readRelease(musicbrainzReleaseId);
   if (!release) return null;
 
   const labelNames = labelsOf(release).map((l) => l.name);
@@ -265,9 +286,9 @@ export const getReleaseService = async (musicbrainzReleaseId: string) => {
     artistNames.length
       ? prisma.artist.findMany({
         where: { OR: [...insensitive(artistNames), { musicbrainzId: { in: musicbrainzIds } }] },
-        select: { id: true, name: true, musicbrainzId: true },
+        select: { id: true, name: true, musicbrainzId: true, kind: true },
       })
       : [],
   ]);
-  return toReleaseFields(release, labels, artists);
+  return toReleaseFields(release, labels, artists, personnelSkipped);
 };

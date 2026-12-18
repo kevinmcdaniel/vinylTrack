@@ -234,11 +234,14 @@ export type LookupRelease = {
   people: LookupPerson[];
   /** Who did what; `track` is an index into `tracks`, null = whole album. */
   credits: { musicbrainzId: string; role: CreditRole; detail: string | null; creditedAs: string | null; track: number | null }[];
+  /** The full read failed and the release came without personnel (#168). */
+  personnelSkipped?: boolean;
 };
 
 export type LookupPerson = {
   musicbrainzId: string;
   name: string;
   kind: 'person' | 'group' | 'unknown';
-  match: { id: string; name: string; by: 'musicbrainz' | 'name' } | null;
+  /** `kind` is our artist's own, so adopting a match never overwrites it. */
+  match: { id: string; name: string; kind: 'person' | 'group' | 'unknown'; by: 'musicbrainz' | 'name' } | null;
 };

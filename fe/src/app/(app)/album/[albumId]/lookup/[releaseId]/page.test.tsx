@@ -141,5 +141,9 @@ describe('/album/[id]/lookup/[releaseId]', () => {
     signedIn();
     expect(await html({ error: 'credits-tracks' })).toContain('tick Tracks too');
   });
-});
 
+  it('says when MusicBrainz couldn’t send the personnel', async () => {
+    signedIn(() => reply(200, { ...release, personnelSkipped: true }));
+    expect(await html()).toContain('MusicBrainz didn’t send the personnel this time');
+  });
+});

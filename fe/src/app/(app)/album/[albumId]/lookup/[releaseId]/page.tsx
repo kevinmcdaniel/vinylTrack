@@ -144,6 +144,9 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
               </li>
             ))}
           </ul>
+          {release.personnelSkipped && (
+            <p className="text-xs text-text-muted">MusicBrainz didn’t send the personnel this time. Look it up again later to bring them in.</p>
+          )}
           <p className="text-xs text-text-muted">Ticked artists replace the album’s artists.</p>
           <button type="submit" className={`${primaryButton} self-start`}>Use ticked fields</button>
         </form>

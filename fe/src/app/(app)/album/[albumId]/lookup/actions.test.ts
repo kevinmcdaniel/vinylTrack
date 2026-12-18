@@ -132,7 +132,7 @@ describe('applyLookup — personnel', () => {
     tracks: [tr('A1', 'Moanin’'), tr('A2', 'Are You Real?')],
     people: [
       { musicbrainzId: 'mb-m', name: 'Lee Morgan', kind: 'person', match: { id: 'ar-m', name: 'Lee Morgan', by: 'musicbrainz' } },
-      { musicbrainzId: 'mb-g', name: 'Benny Golson', kind: 'person', match: { id: 'ar-g', name: 'benny golson', by: 'name' } },
+      { musicbrainzId: 'mb-g', name: 'Benny Golson', kind: 'person', match: { id: 'ar-g', name: 'benny golson', kind: 'unknown', by: 'name' } },
       { musicbrainzId: 'mb-j', name: 'Jymie Merritt', kind: 'person', match: null },
     ],
     credits: [
@@ -169,6 +169,17 @@ describe('applyLookup — personnel', () => {
       { artistId: 'new-Jymie Merritt', role: 'performer', detail: 'double bass', creditedAs: null, source: 'musicbrainz', track: null },
     ]);
     expect(albumPatch().tracks).toHaveLength(2);
+  });
+
+  it('leaves the kind alone on a name match that has one', async () => {
+    backend();
+    release.people[1]!.match!.kind = 'group';
+    try {
+      await expect(applyLookup(form({ ...base, samePerson: 'mb-g' }))).rejects.toThrow(/looked-up=1/);
+      expect(apiPatch).toHaveBeenCalledWith('/artist/ar-g', { musicbrainzId: 'mb-g' });
+    } finally {
+      release.people[1]!.match!.kind = 'unknown';
+    }
   });
 
   it('adds an unticked name match as a new artist', async () => {

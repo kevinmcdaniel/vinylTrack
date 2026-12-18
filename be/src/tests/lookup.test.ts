@@ -125,6 +125,31 @@ describe('GET /api/lookup/musicbrainz/release/:id', () => {
     });
   });
 
+  // #168: the relationship includes make a heavier read. When that read
+  // fails upstream, the release is read again without them: the fields and
+  // tracks still come, the personnel doesn't, and the answer says so.
+  it('reads the release again without personnel when the full read fails', async () => {
+    get.mockRejectedValueOnce(new UpstreamError('MusicBrainz lookup is unavailable right now; try again.'));
+    get.mockResolvedValueOnce(RELEASE);
+    const res = await request(app).get(`/api/lookup/musicbrainz/release/${LP}`).set(authHeader(active.email));
+    expect(res.status).toBe(200);
+    expect(get.mock.calls[1]![1]).toEqual({ inc: 'artist-credits+labels+release-groups+media+genres+recordings' });
+    expect(res.body.data).toMatchObject({ title: 'Art Blakey and The Jazz Messengers', people: [], credits: [], personnelSkipped: true });
+  });
+
+  it('carries personnelSkipped false on a full read', async () => {
+    get.mockResolvedValueOnce(RELEASE);
+    const res = await request(app).get(`/api/lookup/musicbrainz/release/${LP}`).set(authHeader(active.email));
+    expect(res.body.data.personnelSkipped).toBe(false);
+  });
+
+  it('does not read again when the queue is busy', async () => {
+    get.mockRejectedValueOnce(new UpstreamError('MusicBrainz lookup is busy; try again in a moment.'));
+    const res = await request(app).get(`/api/lookup/musicbrainz/release/${LP}`).set(authHeader(active.email));
+    expect(res.status).toBe(503);
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
   it('404s when MusicBrainz has no such release', async () => {
     get.mockResolvedValueOnce(null);
     const res = await request(app).get(`/api/lookup/musicbrainz/release/${LP}`).set(authHeader(active.email));

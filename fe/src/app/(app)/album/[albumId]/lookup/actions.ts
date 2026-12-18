@@ -66,8 +66,11 @@ async function artistIdsFor(formData: FormData): Promise<string[]> {
 }
 
 // Each credited person's artist of ours (#168): the one with their id; a
-// name-only match the user left ticked, which now gets their id; else a new
-// artist with their id and kind.
+// name-only match the user left ticked, which now gets their id (and their
+// kind, only while ours is unknown); else a new artist with their id and kind.
+// These are written before the album PATCH, so a refused PATCH leaves them
+// behind: harmless, since each carries its MusicBrainz id and a retry finds it
+// by id instead of adding another.
 async function peopleIds(people: LookupPerson[], samePerson: Set<string>): Promise<Map<string, string>> {
   const ids = new Map<string, string>();
   for (const p of people) {
@@ -75,7 +78,7 @@ async function peopleIds(people: LookupPerson[], samePerson: Set<string>): Promi
     if (p.match?.by === 'musicbrainz') ids.set(p.musicbrainzId, p.match.id);
     else if (p.match?.by === 'name' && samePerson.has(p.musicbrainzId)) {
       try {
-        await apiPatch(`/artist/${enc(p.match.id)}`, { musicbrainzId: p.musicbrainzId, ...kind });
+        await apiPatch(`/artist/${enc(p.match.id)}`, { musicbrainzId: p.musicbrainzId, ...(p.match.kind === 'unknown' ? kind : {}) });
         ids.set(p.musicbrainzId, p.match.id);
       } catch (error) {
         ids.set(p.musicbrainzId, await artistWithId(p.musicbrainzId, error));

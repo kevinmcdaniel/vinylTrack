@@ -144,8 +144,8 @@ describe('lookupRows — personnel', () => {
     ...release,
     tracks: [tr('A1', 'Moanin’'), tr('A2', 'Are You Real?')],
     people: [
-      person('mb-morgan', 'Lee Morgan', { id: 'ar-m', name: 'Lee Morgan', by: 'musicbrainz' }),
-      person('mb-golson', 'Benny Golson', { id: 'ar-g', name: 'benny golson', by: 'name' }),
+      person('mb-morgan', 'Lee Morgan', { id: 'ar-m', name: 'Lee Morgan', kind: 'person', by: 'musicbrainz' }),
+      person('mb-golson', 'Benny Golson', { id: 'ar-g', name: 'benny golson', kind: 'unknown', by: 'name' }),
       person('mb-merritt', 'Jymie Merritt'),
       person('mb-lion', 'Alfred Lion'),
     ],

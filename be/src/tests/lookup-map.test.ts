@@ -84,6 +84,7 @@ describe('toReleaseFields', () => {
       tracks: expect.any(Array),
       people: expect.any(Array),
       credits: expect.any(Array),
+      personnelSkipped: false,
     });
   });
 
@@ -251,11 +252,11 @@ describe('toReleaseFields — people', () => {
   const blakey = (row: Record<string, unknown>) => toReleaseFields(release, [], [{ id: 'ours', name: 'art blakey', musicbrainzId: null, ...row }]).people.find((p) => p.name === 'Art Blakey')!;
 
   it('matches ours by MusicBrainz id first, whatever the name', () => {
-    expect(blakey({ name: 'Buhaina', musicbrainzId: BLAKEY }).match).toEqual({ id: 'ours', name: 'Buhaina', by: 'musicbrainz' });
+    expect(blakey({ name: 'Buhaina', musicbrainzId: BLAKEY, kind: 'person' }).match).toEqual({ id: 'ours', name: 'Buhaina', kind: 'person', by: 'musicbrainz' });
   });
 
   it('offers a same-name artist with no MusicBrainz id as a name match', () => {
-    expect(blakey({}).match).toEqual({ id: 'ours', name: 'art blakey', by: 'name' });
+    expect(blakey({}).match).toEqual({ id: 'ours', name: 'art blakey', kind: 'unknown', by: 'name' });
   });
 
   it('never matches a same-name artist that is a different MusicBrainz artist', () => {
