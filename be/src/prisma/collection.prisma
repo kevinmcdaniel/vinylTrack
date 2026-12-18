@@ -51,8 +51,14 @@ model artist {
   name     String
   sortName String?
   notes    String?
+  // The MusicBrainz artist this row is (#168), so an import matches by id
+  // before name. Unique: two rows for one MusicBrainz artist is a duplicate.
+  musicbrainzId String?   @unique
+  // person | group | unknown (#168); groups get members in #170.
+  kind     String         @default("unknown")
   albums   album_artist[]
   wantItems want_item[]
+  credits  credit[]
   @@index([name])
 }
 
@@ -87,6 +93,7 @@ model album {
   copies        copy[]
   wantItems     want_item[]
   tracks        track[]
+  credits       credit[]
   @@index([collectionId])
   @@index([title])
   @@index([labelId])
@@ -110,7 +117,36 @@ model track {
   title     String
   lengthMs  Int?
   notes     String?
+  credits   credit[]
   @@index([albumId, disc, sortOrder])
+}
+
+// Who did what on an album or one of its tracks (#168), pointing at an
+// artist so Lee Morgan the sideman and Lee Morgan the leader are one row.
+// Collection-scoped through the album. Written as a whole list with the
+// album, like tracks. A credit goes with its album or track (Cascade); a
+// credited artist can't be deleted (Restrict, a 409 like album_artist, #36).
+model credit {
+  id         String  @id @default(uuid())
+  albumId    String
+  album      album   @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  // null = the whole album (a producer); else one track.
+  trackId    String?
+  track      track?  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  artistId   String
+  artist     artist  @relation(fields: [artistId], references: [id], onDelete: Restrict)
+  // performer | producer | engineer | composer | lyricist | arranger | conductor | other
+  role       String
+  // The instrument or finer role as the source gives it: "tenor saxophone".
+  detail     String?
+  // The name as printed, when it differs from the artist's.
+  creditedAs String?
+  // musicbrainz | discogs | manual
+  source     String
+  sortOrder  Int
+  @@index([albumId, sortOrder])
+  @@index([artistId])
+  @@index([trackId])
 }
 
 model album_artist {
