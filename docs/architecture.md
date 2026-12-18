@@ -36,6 +36,7 @@ The models live in `be/src/prisma/collection.prisma`, **not** in `schema.prisma`
 - `user` — someone with an account: pending, active, or declined, and maybe an admin ([#73](https://github.com/kevinmcdaniel/vinylTrack/issues/73)).
 - `collection` — a named collection with an owning user, shared with other people through `collection_share`.
 - `artist`, `album`, `album_artist` — the catalog. Artists are global; an album belongs to one collection.
+- `label`, `label_abbreviation` — record labels, one list for the whole family, each with the abbreviations its catalog numbers start with (Columbia: CL, CS). An album's label and its catalog number are two separate fields: the abbreviations only suggest a label for a typed or scanned number, never decide it ([#164](https://github.com/kevinmcdaniel/vinylTrack/issues/164)).
 - `location` — where a copy sits: nested (Room → Shelf) for physical storage, or a path for digital. Belongs to a collection.
 - `owner` — who a copy belongs to.
 - `copy` — one physical or digital instance, tying together an album, a location, and an owner.

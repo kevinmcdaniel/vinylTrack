@@ -43,4 +43,12 @@ For a physical collection, **Store** says which record store a copy came from. T
 
 The whole family shares one list of stores. To see it, fix a store's name or place, or add one ahead of time, tap your name at the top right, then **Stores**. Only a family admin can delete a store, and only when no copy came from it.
 
+### Label and catalog number
+
+A new album also has a **Catalog number** (what's printed on the spine and label, like `CS 9914`) and a **Label**. Both are optional, and either one can be filled in without the other. Type the catalog number and the label it belongs to is picked for you when there's exactly one; when there are a few, they move to the top marked *suggested*. It's only a suggestion: pick any label, or **No label**, whatever the number says. The same two fields are on an album's **Edit** page, and the album shows them under its title.
+
+If the label isn't in the list, type its name in **Find or add a label**, tap **Add**, and tap **Add label**. The abbreviation is filled in from the catalog number's letters; change it or clear it if that's wrong.
+
+The whole family shares one list of labels. To see it, fix a label's name, or add or remove the abbreviations its catalog numbers start with (Columbia used both CL and CS), tap your name at the top right, then **Labels**. Only a family admin can delete a label, and only when no album is on it.
+
 An album you don't have yet goes on the [want list](want-list.md) instead.
