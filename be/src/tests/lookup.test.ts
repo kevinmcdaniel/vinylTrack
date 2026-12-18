@@ -118,7 +118,7 @@ describe('GET /api/lookup/musicbrainz/release/:id', () => {
     const res = await request(app).get(`/api/lookup/musicbrainz/release/${LP.toUpperCase()}`).set(authHeader(active.email));
     expect(res.status).toBe(200);
     expect(get.mock.calls[0]![0]).toBe(`release/${LP}`);
-    expect(get.mock.calls[0]![1]).toEqual({ inc: 'artist-credits+labels+release-groups+media+genres+recordings' });
+    expect(get.mock.calls[0]![1]).toEqual({ inc: 'artist-credits+labels+release-groups+media+genres+recordings+artist-rels+recording-level-rels+work-rels+work-level-rels' });
     expect(res.body.data).toMatchObject({
       musicbrainzReleaseId: LP, title: 'Art Blakey and The Jazz Messengers', year: 1958, format: 'LP',
       catalogNumber: 'BLP 4003', label: { name: BLUE_NOTE, match: { id: blueNote.id, name: BLUE_NOTE.toUpperCase() } },
