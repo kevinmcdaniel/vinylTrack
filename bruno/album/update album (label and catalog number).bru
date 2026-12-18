@@ -1,0 +1,35 @@
+meta {
+  name: update album (label and catalog number)
+  type: http
+  seq: 24
+}
+
+patch {
+  url: {{baseUrl}}/api/album/{{albumId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "labelId": "{{brunoLabelId}}",
+    "catalogNumber": " ZQX-123 "
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("sets both, separate fields, label as { id, name } (#164)", function() {
+    expect(res.body.data.label.id).to.equal(bru.getVar("brunoLabelId"));
+    expect(res.body.data.catalogNumber).to.equal("ZQX-123");
+    expect(res.body.data).to.not.have.property("catalogNumberKey");
+  });
+}

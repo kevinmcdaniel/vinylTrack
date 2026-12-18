@@ -1,0 +1,21 @@
+meta {
+  name: delete label (non-admin)
+  type: http
+  seq: 17
+}
+
+delete {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 403
+  res.body.status: eq 403
+  res.body.data: isNull
+}

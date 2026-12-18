@@ -1,0 +1,33 @@
+meta {
+  name: album matches (label and catalog number)
+  type: http
+  seq: 27
+}
+
+get {
+  url: {{baseUrl}}/api/album/matches?collectionId={{vinylCollectionId}}&title=something else&labelId={{brunoLabelId}}&catalogNumber=zqx123
+  body: none
+  auth: inherit
+}
+
+params:query {
+  collectionId: {{vinylCollectionId}}
+  title: something else
+  labelId: {{brunoLabelId}}
+  catalogNumber: zqx123
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("same label + catalog number matches whatever the title (#164)", function() {
+    expect(res.body.data.map(a => a.id)).to.include(bru.getVar("albumId"));
+  });
+}

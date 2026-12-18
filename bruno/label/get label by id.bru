@@ -1,0 +1,26 @@
+meta {
+  name: get label by id
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("carries both abbreviations as { id, abbreviation }", function() {
+    expect(res.body.data.abbreviations.map(a => a.abbreviation)).to.eql(["ZQ", "ZQX"]);
+  });
+}

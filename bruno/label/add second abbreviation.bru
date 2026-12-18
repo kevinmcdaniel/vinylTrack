@@ -1,0 +1,30 @@
+meta {
+  name: add second abbreviation
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}/abbreviation
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "abbreviation": "ZQ"
+  }
+}
+
+assert {
+  res.status: eq 201
+  res.body.status: eq 201
+}
+
+script:post-response {
+  bru.setVar("brunoAbbreviation2Id", res.body.data.id);
+}

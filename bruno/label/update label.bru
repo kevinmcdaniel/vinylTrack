@@ -1,0 +1,33 @@
+meta {
+  name: update label
+  type: http
+  seq: 14
+}
+
+patch {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{sharedEmail}}
+}
+
+body:json {
+  {
+    "name": "_BRUNO_ Label Renamed"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("renames and keeps the abbreviations", function() {
+    expect(res.body.data.name).to.equal("_BRUNO_ Label Renamed");
+    expect(res.body.data.abbreviations).to.have.length(2);
+  });
+}

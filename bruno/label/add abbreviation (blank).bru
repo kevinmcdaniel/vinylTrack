@@ -1,0 +1,26 @@
+meta {
+  name: add abbreviation (blank)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}/abbreviation
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "abbreviation": " - "
+  }
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}

@@ -1,0 +1,26 @@
+meta {
+  name: update album (label not found)
+  type: http
+  seq: 25
+}
+
+patch {
+  url: {{baseUrl}}/api/album/{{albumId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "labelId": "{{missingId}}"
+  }
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}

@@ -1,0 +1,24 @@
+meta {
+  name: delete label (still on an album)
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/label/{{brunoLabelId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{adminEmail}}
+}
+
+assert {
+  res.status: eq 409
+  res.body.status: eq 409
+}
+
+docs {
+  Restrict, not SetNull (#164): deleting a label must not silently blank its albums.
+}

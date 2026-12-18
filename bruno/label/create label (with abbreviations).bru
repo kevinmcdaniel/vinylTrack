@@ -1,0 +1,31 @@
+meta {
+  name: create label (with abbreviations)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/label
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "name": "_BRUNO_ Other",
+    "abbreviations": ["ZZ"]
+  }
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}
+
+docs {
+  A label body takes its name only: abbreviations have their own route (#164).
+}
