@@ -79,6 +79,7 @@ describe('UserMenu', () => {
     ['New collection', '/collection/new'],
     ['Owners', '/owners'],
     ['Stores', '/stores'],
+    ['Labels', '/labels'],
     ['Help', '/help'],
   ])('puts %s in the menu for everyone', async (name, href) => {
     for (const isAdmin of [false, true]) {

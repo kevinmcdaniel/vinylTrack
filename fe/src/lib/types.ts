@@ -62,6 +62,11 @@ export type OwnerRow = Owner & { userId: string | null };
 /** GET /api/source: where a copy came from (#151). Only stores so far, and only the name is always known. */
 export type Source = { id: string; type: string; name: string; city: string | null; state: string | null };
 
+/** A catalog-number prefix a label used (#164). The id is what removing one takes. */
+export type LabelAbbreviation = { id: string; abbreviation: string };
+/** A record label (#164): the family's one list, each with zero or more abbreviations. */
+export type Label = { id: string; name: string; abbreviations: LabelAbbreviation[] };
+
 export type Copy = {
   id: string;
   albumId: string;
