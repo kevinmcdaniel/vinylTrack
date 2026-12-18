@@ -244,6 +244,18 @@ describe('addCopy', () => {
     await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Blue' })))
       .rejects.toThrow(`REDIRECT /collection/c-1/copy/new?error=${code}&mode=new`);
   });
+
+  // #16: a refused save of an album filled in from MusicBrainz reopens it filled in.
+  it('keeps the MusicBrainz release on a refusal, new album only', async () => {
+    const mbid = '68cf83c9-3f68-4af2-9edd-37f22d5da600';
+    apiPost.mockRejectedValue(new ApiError(406, 'x'));
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: 'Moanin', musicbrainzReleaseId: mbid })))
+      .rejects.toThrow(`REDIRECT /collection/c-1/copy/new?error=invalid&mode=new&mbid=${mbid}`);
+    await expect(addCopy(form({ ...copyFields, albumMode: 'new', albumTitle: ' ', musicbrainzReleaseId: mbid })))
+      .rejects.toThrow(`REDIRECT /collection/c-1/copy/new?error=title&mode=new&mbid=${mbid}`);
+    await expect(addCopy(form({ ...copyFields, albumMode: 'existing', musicbrainzReleaseId: mbid })))
+      .rejects.toThrow(/^REDIRECT \/collection\/c-1\/copy\/new\?error=pick-album$/);
+  });
 });
 
 describe('searchAlbums', () => {

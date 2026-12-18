@@ -102,7 +102,10 @@ const ALBUM_TEXT = ['format', 'genre'] as const;
 export async function addCopy(formData: FormData) {
   const collectionId = field(formData, 'collectionId');
   const isNew = field(formData, 'albumMode') === 'new';
-  const back = (code: string) => `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}`;
+  // A new album filled in from MusicBrainz (#16) reopens filled in, so a refusal doesn't lose the lookup.
+  const mbid = isNew ? field(formData, 'musicbrainzReleaseId') : '';
+  const back = (code: string) =>
+    `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}${mbid ? `&mbid=${enc(mbid)}` : ''}`;
   let album: Record<string, unknown> | undefined;
   if (isNew) {
     const title = field(formData, 'albumTitle');
