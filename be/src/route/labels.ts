@@ -12,7 +12,8 @@ export const labelRoute = express.Router();
 
 labelRoute.use(requireActiveUser);
 
-labelRoute.get('/', validateQuery(), listLabels);
+// ?catalogNumber= narrows the list to the labels it suggests (#164).
+labelRoute.get('/', validateQuery('catalogNumber'), listLabels);
 labelRoute.get('/:id', getLabel);
 labelRoute.post('/', validateBody(labelFields), createLabel);
 labelRoute.patch('/:id', validateBody(labelFields), updateLabel);

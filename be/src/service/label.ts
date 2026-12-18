@@ -15,6 +15,26 @@ const withAbbreviations = {
 export const listLabelsService = async () =>
   prisma.label.findMany({ include: withAbbreviations, orderBy: { name: 'asc' } });
 
+// The labels an abbreviation of which starts this catalog number, compared by
+// catalogKey, longest matching abbreviation first, then by name (#164). Only a
+// suggestion: the label table is small, so this runs in JS over all of it.
+export const suggestLabelsService = async (catalogNumber: string) => {
+  const key = catalogKey(catalogNumber);
+  if (!key) return [];
+  const labels = await listLabelsService();
+  return labels
+    .map((label) => ({
+      label,
+      length: Math.max(0, ...label.abbreviations
+        .map((a) => catalogKey(a.abbreviation))
+        .filter((k): k is string => !!k && key.startsWith(k))
+        .map((k) => k.length)),
+    }))
+    .filter((m) => m.length > 0)
+    .sort((a, b) => b.length - a.length || a.label.name.localeCompare(b.label.name))
+    .map((m) => m.label);
+};
+
 export const getLabelService = async (id: string) =>
   prisma.label.findUnique({ where: { id }, include: withAbbreviations });
 

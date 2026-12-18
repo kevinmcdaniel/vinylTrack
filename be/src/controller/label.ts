@@ -4,6 +4,7 @@ import { catalogKey } from '../common/catalog.js';
 import { routeParam } from '../common/utils.js';
 import {
   listLabelsService,
+  suggestLabelsService,
   getLabelService,
   createLabelService,
   updateLabelService,
@@ -22,9 +23,11 @@ const requireName = (body: unknown): string => {
   return name;
 };
 
-export const listLabels = async (_req: Request, res: Response, next: NextFunction) => {
+// With ?catalogNumber=, only the labels it suggests; without, every label.
+export const listLabels = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const records = await listLabelsService();
+    const { catalogNumber } = req.query as { catalogNumber?: string };
+    const records = catalogNumber === undefined ? await listLabelsService() : await suggestLabelsService(catalogNumber);
     res.json({ message: 'List of labels', data: records, status: 200 });
   } catch (error) {
     next(error);
