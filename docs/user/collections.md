@@ -61,6 +61,8 @@ Who played on an album shows under **Personnel** on its page. The band is listed
 
 To change them, use the **Credits** box on the album's **Edit** page: one line per person and job, like `Lee Morgan | performer | trumpet | A1, A2`. Leave the tracks off for the whole album. The jobs are performer, producer, engineer, composer, lyricist, arranger, conductor and other. A name has to be someone already in vinylTrack, so a typo is caught rather than saved; to add someone new, put `+` in front: `+Curtis Fuller | performer | trombone | B2`.
 
+**Look up on MusicBrainz** fills Personnel in for you: its confirm screen has a **Personnel** row saying how many people it brings and who's new. When someone has the same name as a person you already have, it asks whether they're the same (ticked); untick it if they're not, and they're added as someone new.
+
 ### Look it up on MusicBrainz
 
 Instead of typing everything in, open the album's **Edit** page and tap **Look up on MusicBrainz**. It searches with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
