@@ -1,7 +1,7 @@
 import { prisma } from '../database.js';
 import { ConflictError, ValidationError } from '../common/errorHandler.js';
 import { catalogKey } from '../common/catalog.js';
-import type { TrackInput } from '../common/fields.js';
+import type { CreditInput, TrackInput } from '../common/fields.js';
 import type { Prisma } from '../generated/client/client.js';
 
 // Every album row carries its label as { id, name } (#164), or null.
@@ -115,14 +115,94 @@ const withTracks = {
   },
 } satisfies Prisma.albumInclude;
 
-// A track list is always written whole (#167): the given list replaces the
-// album's, sortOrder from its position in the list.
-const trackRows = (tracks: TrackInput[]) => tracks.map((t, sortOrder) => ({ ...t, sortOrder }));
+// A track list is always written whole (#167), in read order: stable by
+// disc, then the order given, so sortOrder and a credit's track index (#168)
+// both count the list as GET returns it.
+const inReadOrder = (tracks: TrackInput[]) =>
+  tracks.map((t, i) => ({ t, i })).sort((a, b) => a.t.disc - b.t.disc || a.i - b.i).map(({ t }) => t);
+
+type TrackRow = { id: string; disc: number; position: string | null; title: string };
+const norm = (v: string | null) => (v ?? '').trim().toLowerCase();
+
+// Which existing track each new one is (#168), so a credit stays on its track
+// when the list around it changes, and its id with it. Passes, each on the
+// same disc and only among tracks still unmatched: position and title both;
+// title (a renumbered list, a track inserted above); position (a title typo
+// fixed); then the same slot (a track with no position renamed). A new track
+// matching nothing is created; an old one nobody matched goes, with its
+// credits (Cascade).
+const matchTracks = (existing: TrackRow[], next: TrackInput[]): (string | undefined)[] => {
+  const matched: (string | undefined)[] = next.map(() => undefined);
+  const used = new Set<string>();
+  const pass = (same: (old: TrackRow, track: TrackInput) => boolean) => {
+    next.forEach((track, i) => {
+      if (matched[i]) return;
+      const old = existing.find((o) => !used.has(o.id) && o.disc === track.disc && same(o, track));
+      if (old) { matched[i] = old.id; used.add(old.id); }
+    });
+  };
+  const position = (o: TrackRow, t: TrackInput) => !!t.position && norm(o.position) === norm(t.position);
+  const title = (o: TrackRow, t: TrackInput) => norm(o.title) === norm(t.title);
+  pass((o, t) => position(o, t) && title(o, t));
+  pass(title);
+  pass(position);
+  next.forEach((_track, i) => {
+    const old = existing[i];
+    if (!matched[i] && old && !used.has(old.id) && old.disc === next[i]!.disc) { matched[i] = old.id; used.add(old.id); }
+  });
+  return matched;
+};
+
 const replaceTracks = async (db: Prisma.TransactionClient, albumId: string, tracks: TrackInput[] | undefined) => {
   if (tracks === undefined) return;
-  await db.track.deleteMany({ where: { albumId } });
-  if (tracks.length) await db.track.createMany({ data: trackRows(tracks).map((t) => ({ ...t, albumId })) });
+  const ordered = inReadOrder(tracks);
+  const existing = await db.track.findMany({
+    where: { albumId }, orderBy: [{ disc: 'asc' }, { sortOrder: 'asc' }],
+    select: { id: true, disc: true, position: true, title: true },
+  });
+  const ids = matchTracks(existing, ordered);
+  const kept = new Set(ids.filter(Boolean));
+  const dropped = existing.filter((t) => !kept.has(t.id)).map((t) => t.id);
+  if (dropped.length) await db.track.deleteMany({ where: { id: { in: dropped } } });
+  for (const [sortOrder, track] of ordered.entries()) {
+    const id = ids[sortOrder];
+    if (id) await db.track.update({ where: { id }, data: { ...track, sortOrder } });
+    else await db.track.create({ data: { ...track, sortOrder, albumId } });
+  }
 };
+
+// An album's credits (#168), always written whole, after its tracks so a
+// track index can name a track this same write made. A track the album
+// doesn't have, or an artist that doesn't exist, is a 406 naming the credit;
+// the caller's transaction then writes nothing.
+const replaceCredits = async (db: Prisma.TransactionClient, albumId: string, credits: CreditInput[] | undefined) => {
+  if (credits === undefined) return;
+  await db.credit.deleteMany({ where: { albumId } });
+  if (!credits.length) return;
+  const trackIds = (await db.track.findMany({ where: { albumId }, orderBy: [{ disc: 'asc' }, { sortOrder: 'asc' }], select: { id: true } }))
+    .map((t) => t.id);
+  const artistIds = [...new Set(credits.map((c) => c.artistId))];
+  const known = new Set((await db.artist.findMany({ where: { id: { in: artistIds } }, select: { id: true } })).map((a) => a.id));
+  const rows = credits.map(({ track, ...credit }, sortOrder) => {
+    if (!known.has(credit.artistId)) throw new ValidationError(`credits[${sortOrder}].artistId does not exist.`);
+    if (track !== null && track >= trackIds.length) {
+      throw new ValidationError(`credits[${sortOrder}].track: the album has ${trackIds.length} tracks.`);
+    }
+    return { ...credit, albumId, trackId: track === null ? null : trackIds[track]!, sortOrder };
+  });
+  await db.credit.createMany({ data: rows });
+};
+
+// The album read's credits (#168), in the order written, each with its artist.
+const withCredits = {
+  credits: {
+    select: {
+      id: true, trackId: true, role: true, detail: true, creditedAs: true, source: true,
+      artist: { select: { id: true, name: true } },
+    },
+    orderBy: { sortOrder: 'asc' as const },
+  },
+} satisfies Prisma.albumInclude;
 
 export const getAlbumService = async (id: string) => {
   const album = await prisma.album.findUnique({
@@ -130,6 +210,7 @@ export const getAlbumService = async (id: string) => {
     include: {
       ...withArtists,
       ...withTracks,
+      ...withCredits,
       // kind lets the UI de-emphasize condition/source for digital collections (#14).
       collection: { select: { id: true, name: true, kind: true } },
       ...withCopies,
@@ -152,27 +233,29 @@ export type NewAlbum = LabelFields & {
   musicbrainzReleaseId?: string | null;
   barcode?: string | null;
   tracks?: TrackInput[];
+  credits?: CreditInput[];
 };
 
 // One album insert for every path that makes one (#123): plain create, found-it
 // and add-copy, the last two inside their own transaction. Credits each artist once.
 export const createAlbumWith = async (db: Prisma.TransactionClient, data: NewAlbum) => {
-  const { artistIds, labelId, catalogNumber, tracks, ...albumData } = data;
+  const { artistIds, labelId, catalogNumber, tracks, credits, ...albumData } = data;
   const unique = [...new Set(artistIds ?? [])];
-  const album = await db.album.create({
+  const { id } = await db.album.create({
     data: {
       ...albumData,
       ...(await labelData(db, { labelId, catalogNumber })),
       ...(unique.length ? { artists: { create: unique.map((artistId) => ({ artistId })) } } : {}),
-      ...(tracks?.length ? { tracks: { create: trackRows(tracks) } } : {}),
     },
-    include: withArtists,
-    omit: omitCatalogKey,
+    select: { id: true },
   });
+  await replaceTracks(db, id, tracks);
+  await replaceCredits(db, id, credits);
+  const album = await db.album.findUniqueOrThrow({ where: { id }, include: withArtists, omit: omitCatalogKey });
   return flattenArtists(album);
 };
 
-export const createAlbumService = (data: NewAlbum) => createAlbumWith(prisma, data);
+export const createAlbumService = (data: NewAlbum) => prisma.$transaction((tx) => createAlbumWith(tx, data));
 
 // Two album rows are "the same record" (#13) when they sit in the same
 // collection, their titles match ignoring case and punctuation, and they
@@ -240,9 +323,10 @@ export const updateAlbumService = async (
     musicbrainzReleaseId?: string | null;
     barcode?: string | null;
     tracks?: TrackInput[];
+    credits?: CreditInput[];
   },
 ) => {
-  const { artistIds, labelId, catalogNumber, tracks, ...albumData } = data;
+  const { artistIds, labelId, catalogNumber, tracks, credits, ...albumData } = data;
   const album = await prisma.$transaction(async (tx) => {
     const label = await labelData(tx, { labelId, catalogNumber });
     if (artistIds) {
@@ -250,6 +334,7 @@ export const updateAlbumService = async (
       await tx.album_artist.createMany({ data: artistIds.map((artistId) => ({ albumId: id, artistId })) });
     }
     await replaceTracks(tx, id, tracks);
+    await replaceCredits(tx, id, credits);
     return tx.album.update({ where: { id }, data: { ...albumData, ...label }, include: withArtists, omit: omitCatalogKey });
   });
   return flattenArtists(album);

@@ -56,12 +56,13 @@ export const parsePrice = (value: unknown): string | null | undefined => {
 // (`copies: { connect }`). Anything not listed here is a 406.
 const ALBUM_FIELDS = [
   'title', 'format', 'year', 'genre', 'notes', 'coverImageUrl', 'artistIds', 'labelId', 'catalogNumber',
-  'musicbrainzReleaseId', 'barcode', 'tracks',
+  'musicbrainzReleaseId', 'barcode', 'tracks', 'credits',
 ] as const;
 export type AlbumFields = {
   title: string; format?: string; year?: number | null; genre?: string; notes?: string; coverImageUrl?: string; artistIds?: string[];
   labelId?: string | null; catalogNumber?: string | null; musicbrainzReleaseId?: string | null; barcode?: string | null;
   tracks?: TrackInput[];
+  credits?: CreditInput[];
 };
 
 // One track as an album write carries it (#167). Order is the list's order.
@@ -134,10 +135,62 @@ export const parseBarcode = (value: unknown, field = 'barcode'): string | null |
   return value.trim() || null;
 };
 
+// One credit as an album write carries it (#168). `track` is an index into
+// the album's track list as read (disc, then order) after the write; none
+// means the whole album. Whether the artist and track exist is checked where
+// the album is written.
+export const CREDIT_ROLES = ['performer', 'producer', 'engineer', 'composer', 'lyricist', 'arranger', 'conductor', 'other'] as const;
+export const CREDIT_SOURCES = ['musicbrainz', 'discogs', 'manual'] as const;
+export type CreditInput = {
+  artistId: string; role: (typeof CREDIT_ROLES)[number]; detail: string | null; creditedAs: string | null;
+  source: (typeof CREDIT_SOURCES)[number]; track: number | null;
+};
+const CREDIT_FIELDS = ['artistId', 'role', 'detail', 'creditedAs', 'source', 'track'] as const;
+export const MAX_CREDITS = 2000;
+
+// An album's credits (#168), always the whole list: undefined leaves them
+// alone, null or [] clears them. Each refusal names the credit.
+export const parseCredits = (value: unknown, field = 'credits'): CreditInput[] | undefined => {
+  if (value === undefined) return undefined;
+  if (value === null) return [];
+  if (!Array.isArray(value)) throw new ValidationError(`${field} must be a list of credits.`);
+  if (value.length > MAX_CREDITS) throw new ValidationError(`${field}: at most ${MAX_CREDITS} credits.`);
+  return value.map((credit: unknown, i) => {
+    const at = `${field}[${i}]`;
+    if (typeof credit !== 'object' || credit === null || Array.isArray(credit)) throw new ValidationError(`${at} must be an object.`);
+    assertOnlyFields(credit, CREDIT_FIELDS, (m) => new ValidationError(`${at}: ${m}`));
+    const { artistId, role, detail, creditedAs, source, track } = credit as Record<string, unknown>;
+    const text = (v: unknown, name: string) => {
+      if (isUnset(v)) return null;
+      if (typeof v !== 'string') throw new ValidationError(`${at}.${name} must be text.`);
+      return v.trim() || null;
+    };
+    const id = text(artistId, 'artistId');
+    if (!id) throw new ValidationError(`${at}.artistId is required.`);
+    if (typeof role !== 'string' || !(CREDIT_ROLES as readonly string[]).includes(role)) {
+      throw new ValidationError(`${at}.role must be one of ${CREDIT_ROLES.join(', ')}.`);
+    }
+    if (!isUnset(source) && !(CREDIT_SOURCES as readonly unknown[]).includes(source)) {
+      throw new ValidationError(`${at}.source must be one of ${CREDIT_SOURCES.join(', ')}.`);
+    }
+    if (!isUnset(track) && (typeof track !== 'number' || !Number.isInteger(track) || track < 0)) {
+      throw new ValidationError(`${at}.track must be a track's place in the list, from 0.`);
+    }
+    return {
+      artistId: id,
+      role: role as CreditInput['role'],
+      detail: text(detail, 'detail'),
+      creditedAs: text(creditedAs, 'creditedAs'),
+      source: (isUnset(source) ? 'manual' : source) as CreditInput['source'],
+      track: isUnset(track) ? null : (track as number),
+    };
+  });
+};
+
 export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ValidationError(`${field} must be an object.`);
   assertOnlyFields(value, ALBUM_FIELDS, (m) => new ValidationError(`${field}: ${m}`));
-  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode, tracks } =
+  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode, tracks, credits } =
     value as Record<string, unknown>;
   if (artistIds !== undefined && !(Array.isArray(artistIds) && artistIds.every((id) => typeof id === 'string'))) {
     throw new ValidationError(`${field}.artistIds must be a list of ids.`);
@@ -162,6 +215,7 @@ export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields =
     musicbrainzReleaseId: parseMusicbrainzId(musicbrainzReleaseId, `${field}.musicbrainzReleaseId`),
     barcode: parseBarcode(barcode, `${field}.barcode`),
     tracks: parseTracks(tracks, `${field}.tracks`),
+    credits: parseCredits(credits, `${field}.credits`),
   };
 };
 

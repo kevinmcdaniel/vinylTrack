@@ -1,0 +1,28 @@
+meta {
+  name: update album (credits)
+  type: http
+  seq: 32
+}
+
+patch {
+  url: {{baseUrl}}/api/album/{{albumId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "credits": [
+      { "artistId": "{{artistId}}", "role": "performer", "detail": "trumpet", "track": 1 },
+      { "artistId": "{{artistId}}", "role": "producer" }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+}

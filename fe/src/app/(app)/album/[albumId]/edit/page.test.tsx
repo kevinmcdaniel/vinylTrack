@@ -130,3 +130,34 @@ describe('/album/[id]/edit — tracks', () => {
     expect(out).not.toContain('<b>x</b>');
   });
 });
+
+describe('/album/[id]/edit — credits (#168)', () => {
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+  const withCredits = {
+    ...album,
+    tracks: [{ id: 't1', disc: 1, side: 'A', position: 'A1', title: 'So What', lengthMs: null, notes: null }],
+    credits: [
+      { id: 'c1', trackId: 't1', role: 'performer', detail: 'trumpet', creditedAs: null, source: 'manual', artist: { id: 'ar-1', name: 'Miles Davis' } },
+      { id: 'c2', trackId: null, role: 'producer', detail: null, creditedAs: null, source: 'manual', artist: { id: 'ar-2', name: 'Teo Macero' } },
+    ],
+  };
+
+  it('fills the Credits box, one line each, and carries the text it started with', async () => {
+    signedIn({ '/api/album/a-1': () => reply(200, withCredits) });
+    const out = await html();
+    expect(out).toMatch(/<textarea name="credits"[^>]*>Miles Davis \| performer \| trumpet \| A1\nTeo Macero \| producer<\/textarea>/);
+    expect(out).toContain('<input type="hidden" name="creditsOriginal" value="Miles Davis | performer | trumpet | A1\nTeo Macero | producer"/>');
+  });
+
+  it('shows an empty Credits box for an album with none', async () => {
+    signedIn();
+    expect(await html()).toMatch(/<textarea name="credits"[^>]*><\/textarea>/);
+  });
+
+  it('names the credit line it could not read', async () => {
+    signedIn();
+    expect(await html('credits-unknown-artist', { line: '3' })).toContain('Credit line 3 names someone we don’t have');
+    expect(await html('credits-bad-role', { line: '<i>' })).toContain('A credit line needs a role');
+  });
+});
