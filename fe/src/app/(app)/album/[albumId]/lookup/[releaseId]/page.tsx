@@ -17,6 +17,7 @@ const MESSAGES = {
   'forbidden': 'You can’t change this album.',
   'not-found': 'That album no longer exists.',
   'credits-tracks': 'Some of the personnel are on tracks your album doesn’t have: tick Tracks too, or untick Personnel.',
+  'credits-skipped': 'MusicBrainz didn’t send the personnel this time, so nothing was saved. Try again, or untick Personnel.',
 };
 
 type Props = {

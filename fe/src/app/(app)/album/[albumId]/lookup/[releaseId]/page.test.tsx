@@ -140,6 +140,7 @@ describe('/album/[id]/lookup/[releaseId]', () => {
   it('explains personnel on tracks the album lacks', async () => {
     signedIn();
     expect(await html({ error: 'credits-tracks' })).toContain('tick Tracks too');
+    expect(await html({ error: 'credits-skipped' })).toContain('didn’t send the personnel');
   });
 
   it('says when MusicBrainz couldn’t send the personnel', async () => {

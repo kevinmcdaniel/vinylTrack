@@ -211,6 +211,19 @@ describe('applyLookup — personnel', () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
+  it('refuses, writing nothing, when the second read came without personnel', async () => {
+    backend();
+    (release as { personnelSkipped?: boolean }).personnelSkipped = true;
+    try {
+      await expect(applyLookup(form({ ...base, apply: ['credits', 'title'], in_title: 'X' })))
+        .rejects.toThrow(`REDIRECT /album/a-1/lookup/${MB}?error=credits-skipped`);
+      expect(apiPatch).not.toHaveBeenCalled();
+      expect(apiPost).not.toHaveBeenCalled();
+    } finally {
+      delete (release as { personnelSkipped?: boolean }).personnelSkipped;
+    }
+  });
+
   it('gives a new album artist its MusicBrainz id', async () => {
     backend();
     await expect(applyLookup(form({ albumId: 'a-1', musicbrainzReleaseId: MB, apply: 'artists', in_artistName: 'Art Blakey', in_artistId: '', in_artistMbid: 'mb-ab' })))

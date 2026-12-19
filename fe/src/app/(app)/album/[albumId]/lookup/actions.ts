@@ -121,6 +121,9 @@ export async function applyLookup(formData: FormData) {
   let personnel: { release: LookupRelease; tracks: (number | null)[] } | undefined;
   if (apply.has('credits')) {
     const release = await apiGet<LookupRelease>(`/lookup/musicbrainz/release/${enc(releaseId)}`);
+    // This read can come back without personnel (the BE's fallback); sending
+    // its empty list would clear the album's credits, so refuse instead.
+    if (release.personnelSkipped) redirect(`${back}?error=credits-skipped`);
     const onto = apply.has('tracks') ? release.tracks : (await apiGet<AlbumDetail>(`/album/${enc(albumId)}`)).tracks ?? [];
     const placed = placeCredits(release.credits.map((c) => c.track), release.tracks, onto);
     if ('error' in placed) redirect(`${back}?error=${placed.error}`);
