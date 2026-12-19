@@ -19,42 +19,740 @@
           "number": "A1",
           "position": 1,
           "title": "Moanin’",
-          "length": 575000
+          "length": 575000,
+          "recording": {
+            "id": "71e795c3-896d-4cc5-8244-106aa20080f9",
+            "relations": [
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "drums (drum set)"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "601e7466-eaf5-4a91-9909-ffd770b7e04a",
+                  "name": "Art Blakey",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "tenor saxophone"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                  "name": "Benny Golson",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "double bass"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "48507130-0203-48f0-8b24-3573a29d1ccf",
+                  "name": "Jymie Merritt",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "trumpet"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "a1235272-3650-4ed7-9317-5a55a08701ec",
+                  "name": "Lee Morgan",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "piano"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03",
+                  "name": "Bobby Timmons",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "producer",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "c332fcf2-cc5c-424e-a5ea-317b31f6c035",
+                  "name": "Alfred Lion",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "recording",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "f0707f1d-55e1-46b6-8a9c-05d508e09a73",
+                  "name": "Rudy van Gelder",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "performance",
+                "target-type": "work",
+                "attributes": [],
+                "target-credit": "",
+                "work": {
+                  "title": "Moanin’",
+                  "relations": [
+                    {
+                      "type": "composer",
+                      "target-type": "artist",
+                      "attributes": [],
+                      "target-credit": "",
+                      "artist": {
+                        "id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03",
+                        "name": "Bobby Timmons",
+                        "type": "Person"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
         },
         {
           "id": "4d5c765e-35ee-3f34-bfbf-fc33d6427cf9",
           "number": "A2",
           "position": 2,
           "title": "Are You Real?",
-          "length": 290000
+          "length": 290000,
+          "recording": {
+            "id": "e034ae28-e1b2-4abd-9a6a-2ae2a4439c77",
+            "relations": [
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "drums (drum set)"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "601e7466-eaf5-4a91-9909-ffd770b7e04a",
+                  "name": "Art Blakey",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "tenor saxophone"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                  "name": "Benny Golson",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "double bass"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "48507130-0203-48f0-8b24-3573a29d1ccf",
+                  "name": "Jymie Merritt",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "trumpet"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "a1235272-3650-4ed7-9317-5a55a08701ec",
+                  "name": "Lee Morgan",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "piano"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03",
+                  "name": "Bobby Timmons",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "producer",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "c332fcf2-cc5c-424e-a5ea-317b31f6c035",
+                  "name": "Alfred Lion",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "recording",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "f0707f1d-55e1-46b6-8a9c-05d508e09a73",
+                  "name": "Rudy van Gelder",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "performance",
+                "target-type": "work",
+                "attributes": [],
+                "target-credit": "",
+                "work": {
+                  "title": "Are You Real?",
+                  "relations": [
+                    {
+                      "type": "composer",
+                      "target-type": "artist",
+                      "attributes": [],
+                      "target-credit": "",
+                      "artist": {
+                        "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                        "name": "Benny Golson",
+                        "type": "Person"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
         },
         {
           "id": "950d31fe-4b06-35b8-80cf-dc2504f10f6a",
           "number": "A3",
           "position": 3,
           "title": "Along Came Betty",
-          "length": 371000
+          "length": 371000,
+          "recording": {
+            "id": "88e05ff3-67c2-4086-91a3-37a8366bf659",
+            "relations": [
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "drums (drum set)"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "601e7466-eaf5-4a91-9909-ffd770b7e04a",
+                  "name": "Art Blakey",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "tenor saxophone"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                  "name": "Benny Golson",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "double bass"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "48507130-0203-48f0-8b24-3573a29d1ccf",
+                  "name": "Jymie Merritt",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "trumpet"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "a1235272-3650-4ed7-9317-5a55a08701ec",
+                  "name": "Lee Morgan",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "piano"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03",
+                  "name": "Bobby Timmons",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "producer",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "c332fcf2-cc5c-424e-a5ea-317b31f6c035",
+                  "name": "Alfred Lion",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "recording",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "f0707f1d-55e1-46b6-8a9c-05d508e09a73",
+                  "name": "Rudy van Gelder",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "performance",
+                "target-type": "work",
+                "attributes": [],
+                "target-credit": "",
+                "work": {
+                  "title": "Along Came Betty",
+                  "relations": [
+                    {
+                      "type": "composer",
+                      "target-type": "artist",
+                      "attributes": [],
+                      "target-credit": "",
+                      "artist": {
+                        "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                        "name": "Benny Golson",
+                        "type": "Person"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
         },
         {
           "id": "b27798de-05f3-3aca-9cef-1efeb1326b1f",
           "number": "B1",
           "position": 4,
           "title": "The Drum Thunder Suite",
-          "length": 455000
+          "length": 455000,
+          "recording": {
+            "id": "08a194ef-c335-4084-a2cf-686b3e4cf570",
+            "relations": [
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "drums (drum set)"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "601e7466-eaf5-4a91-9909-ffd770b7e04a",
+                  "name": "Art Blakey",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "tenor saxophone"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                  "name": "Benny Golson",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "double bass"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "48507130-0203-48f0-8b24-3573a29d1ccf",
+                  "name": "Jymie Merritt",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "trumpet"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "a1235272-3650-4ed7-9317-5a55a08701ec",
+                  "name": "Lee Morgan",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "piano"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03",
+                  "name": "Bobby Timmons",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "producer",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "c332fcf2-cc5c-424e-a5ea-317b31f6c035",
+                  "name": "Alfred Lion",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "recording",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "f0707f1d-55e1-46b6-8a9c-05d508e09a73",
+                  "name": "Rudy van Gelder",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "performance",
+                "target-type": "work",
+                "attributes": [],
+                "target-credit": "",
+                "work": {
+                  "title": "The Drum Thunder Suite",
+                  "relations": [
+                    {
+                      "type": "composer",
+                      "target-type": "artist",
+                      "attributes": [],
+                      "target-credit": "",
+                      "artist": {
+                        "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                        "name": "Benny Golson",
+                        "type": "Person"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
         },
         {
           "id": "29c6427a-8db2-34aa-acc8-2aee13997d4d",
           "number": "B2",
           "position": 5,
           "title": "Blues March",
-          "length": 377000
+          "length": 377000,
+          "recording": {
+            "id": "21758a5a-9f5d-4c50-a667-e2f4e7180557",
+            "relations": [
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "drums (drum set)"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "601e7466-eaf5-4a91-9909-ffd770b7e04a",
+                  "name": "Art Blakey",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "tenor saxophone"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                  "name": "Benny Golson",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "double bass"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "48507130-0203-48f0-8b24-3573a29d1ccf",
+                  "name": "Jymie Merritt",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "trumpet"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "a1235272-3650-4ed7-9317-5a55a08701ec",
+                  "name": "Lee Morgan",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "piano"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03",
+                  "name": "Bobby Timmons",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "producer",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "c332fcf2-cc5c-424e-a5ea-317b31f6c035",
+                  "name": "Alfred Lion",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "recording",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "f0707f1d-55e1-46b6-8a9c-05d508e09a73",
+                  "name": "Rudy van Gelder",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "performance",
+                "target-type": "work",
+                "attributes": [],
+                "target-credit": "",
+                "work": {
+                  "title": "Blues March",
+                  "relations": [
+                    {
+                      "type": "composer",
+                      "target-type": "artist",
+                      "attributes": [],
+                      "target-credit": "",
+                      "artist": {
+                        "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                        "name": "Benny Golson",
+                        "type": "Person"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
         },
         {
           "id": "78ffb5c9-9c4b-3480-88d4-0556e0603926",
           "number": "B3",
           "position": 6,
           "title": "Come Rain or Come Shine",
-          "length": 347000
+          "length": 347000,
+          "recording": {
+            "id": "18707551-2f87-4664-b271-6c6f88c991be",
+            "relations": [
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "drums (drum set)"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "601e7466-eaf5-4a91-9909-ffd770b7e04a",
+                  "name": "Art Blakey",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "tenor saxophone"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "486bfccd-e9d5-4d7e-96b1-b9bbc6218743",
+                  "name": "Benny Golson",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "double bass"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "48507130-0203-48f0-8b24-3573a29d1ccf",
+                  "name": "Jymie Merritt",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "trumpet"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "a1235272-3650-4ed7-9317-5a55a08701ec",
+                  "name": "Lee Morgan",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "instrument",
+                "target-type": "artist",
+                "attributes": [
+                  "piano"
+                ],
+                "target-credit": "",
+                "artist": {
+                  "id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03",
+                  "name": "Bobby Timmons",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "producer",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "c332fcf2-cc5c-424e-a5ea-317b31f6c035",
+                  "name": "Alfred Lion",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "recording",
+                "target-type": "artist",
+                "attributes": [],
+                "target-credit": "",
+                "artist": {
+                  "id": "f0707f1d-55e1-46b6-8a9c-05d508e09a73",
+                  "name": "Rudy van Gelder",
+                  "type": "Person"
+                }
+              },
+              {
+                "type": "performance",
+                "target-type": "work",
+                "attributes": [
+                  "cover",
+                  "instrumental"
+                ],
+                "target-credit": "",
+                "work": {
+                  "title": "Come Rain or Come Shine",
+                  "relations": [
+                    {
+                      "type": "composer",
+                      "target-type": "artist",
+                      "attributes": [],
+                      "target-credit": "",
+                      "artist": {
+                        "id": "3508f3fd-3b18-493c-a362-376736bb6cde",
+                        "name": "Harold Arlen",
+                        "type": "Person"
+                      }
+                    },
+                    {
+                      "type": "lyricist",
+                      "target-type": "artist",
+                      "attributes": [],
+                      "target-credit": "",
+                      "artist": {
+                        "id": "b342d50e-401c-4c77-b7e4-2b3e7beaf00a",
+                        "name": "Johnny Mercer",
+                        "type": "Person"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
         }
       ]
     }
@@ -105,5 +803,18 @@
         "name": "jazz"
       }
     ]
-  }
+  },
+  "relations": [
+    {
+      "type": "producer",
+      "target-type": "artist",
+      "attributes": [],
+      "target-credit": "",
+      "artist": {
+        "id": "c332fcf2-cc5c-424e-a5ea-317b31f6c035",
+        "name": "Alfred Lion",
+        "type": "Person"
+      }
+    }
+  ]
 }

@@ -7,6 +7,7 @@
 import { prisma } from '../database.js';
 import { MAX_TRACKS } from '../common/fields.js';
 import { luceneQuery, musicbrainz } from '../common/musicbrainz.js';
+import { UpstreamError } from '../common/errorHandler.js';
 
 const COVER = 'https://coverartarchive.org/release';
 const SEARCH_LIMIT = '10';
@@ -14,6 +15,16 @@ const SEARCH_LIMIT = '10';
 // The parts of MusicBrainz's release JSON we read. Everything is optional:
 // MusicBrainz leaves out what it doesn't know.
 export type MbArtistCredit = { name: string; joinphrase?: string; artist: { id: string; name: string } };
+// A relationship (#168): to an artist (who did what), or to a work (the song,
+// carrying its own composer and lyricist relationships).
+export type MbRelation = {
+  type: string;
+  'target-type'?: string;
+  attributes?: string[];
+  'target-credit'?: string;
+  artist?: { id: string; name: string; type?: string | null };
+  work?: { title: string; relations?: MbRelation[] };
+};
 export type MbRelease = {
   id: string;
   title: string;
@@ -26,15 +37,21 @@ export type MbRelease = {
     'track-count'?: number;
     position?: number;
     // Only with inc=recordings (#167). `number` is as printed: A1, B3, 1.
-    tracks?: { number?: string; position?: number; title: string; length?: number | null }[];
+    tracks?: {
+      number?: string; position?: number; title: string; length?: number | null;
+      // Only with recording-level-rels (#168).
+      recording?: { relations?: MbRelation[] };
+    }[];
   }[];
   'label-info'?: { 'catalog-number'?: string | null; label?: { id: string; name: string } }[];
   'artist-credit'?: MbArtistCredit[];
   'cover-art-archive'?: { front?: boolean };
   'release-group'?: { id: string; genres?: { name: string; count: number }[] };
+  relations?: MbRelation[];
 };
 
 type Row = { id: string; name: string };
+type ArtistRow = Row & { musicbrainzId?: string | null; kind?: string };
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const blankToNull = (value: string | null | undefined) => value?.trim() || null;
@@ -98,7 +115,87 @@ export const tracksOf = (release: MbRelease) =>
     }))
     .slice(0, MAX_TRACKS);
 
-export const toReleaseFields = (release: MbRelease, labels: Row[], artists: Row[]) => {
+// Who did what (#168), from the release's own relationships (album-wide),
+// each recording's (that track) and each recording's work (the song's
+// writers, on that track). Types with no role of ours are left out.
+type Role = 'performer' | 'producer' | 'engineer' | 'composer' | 'lyricist' | 'arranger' | 'conductor';
+const roleOf = (r: MbRelation): { role: Role; detail: string | null } | null => {
+  const attrs = (r.attributes ?? []).join(', ') || null;
+  switch (r.type) {
+    case 'instrument': case 'performer': return { role: 'performer', detail: attrs };
+    case 'vocal': return { role: 'performer', detail: attrs ?? 'vocals' };
+    case 'producer': return { role: 'producer', detail: attrs };
+    case 'engineer': return { role: 'engineer', detail: attrs };
+    case 'recording': case 'mix': case 'mastering': case 'sound': return { role: 'engineer', detail: r.type };
+    case 'arranger': case 'conductor': case 'composer': case 'lyricist': return { role: r.type, detail: attrs };
+    case 'writer': return { role: 'composer', detail: 'writer' };
+    default: return null;
+  }
+};
+const kindOf = (type: string | null | undefined): 'person' | 'group' | 'unknown' =>
+  type === 'Person' ? 'person' : type && /^(group|orchestra|choir)$/i.test(type) ? 'group' : 'unknown';
+
+export type ReleaseCredit = { musicbrainzId: string; role: Role; detail: string | null; creditedAs: string | null; track: number | null };
+export type ReleasePerson = { musicbrainzId: string; name: string; kind: 'person' | 'group' | 'unknown' };
+
+// Track indexes count tracksOf's list, so a credit on a track past MAX_TRACKS
+// goes with it. A producer, engineer, arranger or conductor on every track is
+// one album-wide credit, and an album-wide credit drops the same one on each
+// track; performers stay per track, which is how the album page tells who
+// sits a track out.
+export const creditsOf = (release: MbRelease): { people: ReleasePerson[]; credits: ReleaseCredit[] } => {
+  const people = new Map<string, ReleasePerson>();
+  const raw: ReleaseCredit[] = [];
+  const add = (r: MbRelation, track: number | null) => {
+    if (r['target-type'] !== 'artist' || !r.artist) return;
+    const mapped = roleOf(r);
+    if (!mapped) return;
+    const { id, name, type } = r.artist;
+    if (!people.has(id)) people.set(id, { musicbrainzId: id, name, kind: kindOf(type) });
+    const printed = r['target-credit']?.trim();
+    raw.push({ musicbrainzId: id, ...mapped, creditedAs: printed && printed !== name ? printed : null, track });
+  };
+  for (const r of release.relations ?? []) add(r, null);
+  const tracks = (release.media ?? []).flatMap((m) => m.tracks ?? []).slice(0, MAX_TRACKS);
+  tracks.forEach((t, i) => {
+    for (const r of t.recording?.relations ?? []) {
+      if (r['target-type'] === 'work') for (const w of r.work?.relations ?? []) add(w, i);
+      else add(r, i);
+    }
+  });
+
+  const key = (c: ReleaseCredit) => [c.musicbrainzId, c.role, c.detail ?? ''].join('\u0000');
+  const albumWide = new Set(raw.filter((c) => c.track === null).map(key));
+  const onTracks = new Map<string, Set<number>>();
+  for (const c of raw) if (c.track !== null) onTracks.set(key(c), (onTracks.get(key(c)) ?? new Set()).add(c.track));
+  const collapse = new Set(['producer', 'engineer', 'arranger', 'conductor']);
+  const credits: ReleaseCredit[] = [];
+  const seen = new Set<string>();
+  for (const c of raw) {
+    const k = key(c);
+    const everyTrack = tracks.length > 0 && onTracks.get(k)?.size === tracks.length;
+    const credit = c.track !== null && (albumWide.has(k) || (collapse.has(c.role) && everyTrack)) ? { ...c, track: null } : c;
+    const at = `${k}\u0000${credit.track}`;
+    if (seen.has(at)) continue;
+    seen.add(at);
+    credits.push(credit);
+  }
+  return { people: [...people.values()], credits };
+};
+
+// Ours for a MusicBrainz artist (#168): the one with its id, else one with
+// the same name and no id yet, offered on the confirm screen, never assumed.
+// A same-name artist that is another MusicBrainz artist is not a match.
+const matchPerson = (person: { musicbrainzId: string; names: string[] }, artists: ArtistRow[]) => {
+  // `kind` is ours, so adopting a name match never overwrites one someone set.
+  const byId = artists.find((a) => a.musicbrainzId === person.musicbrainzId);
+  if (byId) return { id: byId.id, name: byId.name, kind: byId.kind ?? 'unknown', by: 'musicbrainz' as const };
+  const byName = artists.find((a) => !a.musicbrainzId && person.names.some((n) => sameName(a.name, n)));
+  return byName ? { id: byName.id, name: byName.name, kind: byName.kind ?? 'unknown', by: 'name' as const } : null;
+};
+
+export const toReleaseFields = (release: MbRelease, labels: Row[], artists: ArtistRow[], personnelSkipped = false) => {
+  const { people, credits } = personnelSkipped ? { people: [], credits: [] } : creditsOf(release);
   const [firstLabel] = labelsOf(release);
   const year = Number.parseInt(release.date ?? '', 10);
   return {
@@ -123,6 +220,11 @@ export const toReleaseFields = (release: MbRelease, labels: Row[], artists: Row[
     })),
     coverImageUrl: release['cover-art-archive']?.front ? `${COVER}/${release.id}/front-500` : null,
     tracks: tracksOf(release),
+    people: people.map((p) => ({ ...p, match: matchPerson({ musicbrainzId: p.musicbrainzId, names: [p.name] }, artists) })),
+    credits,
+    // The personnel wasn't read (#168): the full read failed and the release
+    // was read again without it. The confirm screen says so.
+    personnelSkipped,
   };
 };
 export type ReleaseFields = ReturnType<typeof toReleaseFields>;
@@ -149,21 +251,44 @@ export const searchReleasesService = async (input: SearchInput) => {
   return { searchedBy: null, candidates: [] as Candidate[] };
 };
 
+const BASE_INC = 'artist-credits+labels+release-groups+media+genres+recordings';
+const PERSONNEL_INC = '+artist-rels+recording-level-rels+work-rels+work-level-rels';
+
+// The relationship includes (#168) make a much heavier read. When it fails
+// upstream (a timeout, a 5xx), the release is read once more without them, so
+// the fields and tracks still come; a busy queue would refuse that too, so it
+// isn't retried.
+const readRelease = async (musicbrainzReleaseId: string) => {
+  const read = (inc: string) => musicbrainz().get(`release/${musicbrainzReleaseId}`, { inc }) as Promise<MbRelease | null>;
+  try {
+    return { release: await read(BASE_INC + PERSONNEL_INC), personnelSkipped: false };
+  } catch (error) {
+    if (!(error instanceof UpstreamError) || /busy/i.test(error.message)) throw error;
+    console.warn('[lookup] release read with personnel failed; reading without it:', error.name);
+    return { release: await read(BASE_INC), personnelSkipped: true };
+  }
+};
+
 // `null` when MusicBrainz has no such release.
 export const getReleaseService = async (musicbrainzReleaseId: string) => {
-  const release = (await musicbrainz().get(`release/${musicbrainzReleaseId}`, {
-    inc: 'artist-credits+labels+release-groups+media+genres+recordings',
-  })) as MbRelease | null;
+  const { release, personnelSkipped } = await readRelease(musicbrainzReleaseId);
   if (!release) return null;
 
   const labelNames = labelsOf(release).map((l) => l.name);
-  const artistNames = (release['artist-credit'] ?? []).flatMap((c) => [c.name, c.artist.name]);
+  const { people } = creditsOf(release);
+  const artistNames = [...(release['artist-credit'] ?? []).flatMap((c) => [c.name, c.artist.name]), ...people.map((p) => p.name)];
+  const musicbrainzIds = people.map((p) => p.musicbrainzId);
   // Prisma's insensitive `equals` is ILIKE, where `_` and `%` are wildcards: a
   // prefilter only, and toReleaseFields decides the match exactly.
   const insensitive = (names: string[]) => names.map((name) => ({ name: { equals: name, mode: 'insensitive' as const } }));
   const [labels, artists] = await Promise.all([
     labelNames.length ? prisma.label.findMany({ where: { OR: insensitive(labelNames) }, select: { id: true, name: true } }) : [],
-    artistNames.length ? prisma.artist.findMany({ where: { OR: insensitive(artistNames) }, select: { id: true, name: true } }) : [],
+    artistNames.length
+      ? prisma.artist.findMany({
+        where: { OR: [...insensitive(artistNames), { musicbrainzId: { in: musicbrainzIds } }] },
+        select: { id: true, name: true, musicbrainzId: true, kind: true },
+      })
+      : [],
   ]);
-  return toReleaseFields(release, labels, artists);
+  return toReleaseFields(release, labels, artists, personnelSkipped);
 };

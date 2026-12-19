@@ -34,6 +34,8 @@ const release = {
     { disc: 1, side: 'A', position: 'A1', title: 'Moanin’', lengthMs: 575000 },
     { disc: 1, side: 'B', position: 'B1', title: 'Blues March', lengthMs: 377000 },
   ],
+  people: [] as unknown[],
+  credits: [] as unknown[],
 };
 
 const signedIn = (releaseReply: () => Response = () => reply(200, release)) => {
@@ -110,5 +112,39 @@ describe('/album/[id]/lookup/[releaseId]', () => {
     expect(out).toContain('2 tracks');
     expect(out).toContain('name="in_tracks" value="A1 Moanin’ 9:35\nB1 Blues March 6:17"');
     expect(out).toContain('A1 Moanin’ 9:35');
+  });
+
+  it('offers the personnel, with a ticked “same person” box for a name-only match (#168)', async () => {
+    signedIn(() => reply(200, {
+      ...release,
+      people: [
+        { musicbrainzId: 'mb-g', name: 'Benny Golson', kind: 'person', match: { id: 'ar-g', name: 'benny golson', by: 'name' } },
+        { musicbrainzId: 'mb-m', name: 'Lee Morgan', kind: 'person', match: { id: 'ar-m', name: 'Lee Morgan', by: 'musicbrainz' } },
+        { musicbrainzId: 'mb-j', name: 'Jymie Merritt', kind: 'person', match: null },
+      ],
+      credits: [
+        { musicbrainzId: 'mb-g', role: 'composer', detail: null, creditedAs: null, track: 1 },
+        { musicbrainzId: 'mb-m', role: 'performer', detail: 'trumpet', creditedAs: null, track: 0 },
+        { musicbrainzId: 'mb-j', role: 'performer', detail: 'double bass', creditedAs: null, track: 0 },
+      ],
+    }));
+    const out = await html();
+    expect(out).toMatch(/name="apply" checked="" value="credits"/);
+    expect(out).toContain('Personnel');
+    expect(out).toContain('will add 1: Jymie Merritt');
+    expect(out).toMatch(/<input type="checkbox" name="samePerson" checked="" value="mb-g"\/>/);
+    expect(out.replace(/<[^>]+>/g, '')).toContain('Benny Golson is our benny golson');
+    expect(out).not.toMatch(/name="samePerson" value="mb-m"/);
+  });
+
+  it('explains personnel on tracks the album lacks', async () => {
+    signedIn();
+    expect(await html({ error: 'credits-tracks' })).toContain('tick Tracks too');
+    expect(await html({ error: 'credits-skipped' })).toContain('didn’t send the personnel');
+  });
+
+  it('says when MusicBrainz couldn’t send the personnel', async () => {
+    signedIn(() => reply(200, { ...release, personnelSkipped: true }));
+    expect(await html()).toContain('MusicBrainz didn’t send the personnel this time');
   });
 });

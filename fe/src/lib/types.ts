@@ -227,4 +227,21 @@ export type LookupRelease = {
   coverImageUrl: string | null;
   /** MusicBrainz's track list (#167); no id or notes until saved. */
   tracks: Omit<Track, 'id' | 'notes'>[];
+  /**
+   * Everyone credited (#168), once each, with ours: by MusicBrainz id, or a
+   * same-name artist with no id yet (`by: 'name'`), offered, never assumed.
+   */
+  people: LookupPerson[];
+  /** Who did what; `track` is an index into `tracks`, null = whole album. */
+  credits: { musicbrainzId: string; role: CreditRole; detail: string | null; creditedAs: string | null; track: number | null }[];
+  /** The full read failed and the release came without personnel (#168). */
+  personnelSkipped?: boolean;
+};
+
+export type LookupPerson = {
+  musicbrainzId: string;
+  name: string;
+  kind: 'person' | 'group' | 'unknown';
+  /** `kind` is our artist's own, so adopting a match never overwrites it. */
+  match: { id: string; name: string; kind: 'person' | 'group' | 'unknown'; by: 'musicbrainz' | 'name' } | null;
 };

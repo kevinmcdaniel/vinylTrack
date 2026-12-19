@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { albumFormat, toCandidate, toReleaseFields, tracksOf, type MbRelease } from '../service/lookup.js';
+import { albumFormat, creditsOf, toCandidate, toReleaseFields, tracksOf, type MbRelease } from '../service/lookup.js';
 
 // Mapping MusicBrainz releases to our shapes (#16), against real responses for
 // Moanin' (Blue Note BLP 4003), trimmed: the search returns the 1958 LP and
@@ -82,6 +82,9 @@ describe('toReleaseFields', () => {
       }],
       coverImageUrl: `https://coverartarchive.org/release/${LP}/front-500`,
       tracks: expect.any(Array),
+      people: expect.any(Array),
+      credits: expect.any(Array),
+      personnelSkipped: false,
     });
   });
 
@@ -158,5 +161,105 @@ describe('tracksOf', () => {
 
   it('comes with the release fields', () => {
     expect(toReleaseFields(release, [], []).tracks).toHaveLength(6);
+  });
+});
+
+// #168: who played on it, from release, recording and work relationships.
+const BLAKEY = '601e7466-eaf5-4a91-9909-ffd770b7e04a';
+describe('creditsOf', () => {
+  const { people, credits } = creditsOf(release);
+  const of = (name: string) => people.find((p) => p.name === name)!;
+  const on = (name: string) => credits.filter((c) => c.musicbrainzId === of(name).musicbrainzId);
+
+  it('lists each person once, in credit order, with their kind', () => {
+    expect(people.map((p) => p.name)).toEqual([
+      'Alfred Lion', 'Art Blakey', 'Benny Golson', 'Jymie Merritt', 'Lee Morgan', 'Bobby Timmons',
+      'Rudy van Gelder', 'Harold Arlen', 'Johnny Mercer',
+    ]);
+    expect(of('Lee Morgan')).toEqual({ musicbrainzId: expect.stringMatching(/^a1235272-/), name: 'Lee Morgan', kind: 'person' });
+  });
+
+  it('maps an instrument to a performer on each track, the instrument as detail', () => {
+    expect(on('Lee Morgan')).toEqual([0, 1, 2, 3, 4, 5].map((track) => ({
+      musicbrainzId: of('Lee Morgan').musicbrainzId, role: 'performer', detail: 'trumpet', creditedAs: null, track,
+    })));
+    expect(on('Art Blakey')[0]).toMatchObject({ role: 'performer', detail: 'drums (drum set)', track: 0 });
+  });
+
+  it('keeps a release-level producer once, album-wide, dropping the same on each track', () => {
+    expect(on('Alfred Lion')).toEqual([{ musicbrainzId: of('Alfred Lion').musicbrainzId, role: 'producer', detail: null, creditedAs: null, track: null }]);
+  });
+
+  it('makes a recording engineer on every track one album-wide engineer, the type as detail', () => {
+    expect(on('Rudy van Gelder')).toEqual([{ musicbrainzId: of('Rudy van Gelder').musicbrainzId, role: 'engineer', detail: 'recording', creditedAs: null, track: null }]);
+  });
+
+  it('puts each song’s writers on its track', () => {
+    expect(on('Bobby Timmons').filter((c) => c.role === 'composer')).toEqual([expect.objectContaining({ track: 0 })]);
+    expect(on('Benny Golson').filter((c) => c.role === 'composer').map((c) => c.track)).toEqual([1, 2, 3, 4]);
+    expect(on('Harold Arlen')).toEqual([expect.objectContaining({ role: 'composer', track: 5 })]);
+    expect(on('Johnny Mercer')).toEqual([expect.objectContaining({ role: 'lyricist', track: 5 })]);
+  });
+
+  it('has 30 performer credits and 9 others in all', () => {
+    expect(credits.filter((c) => c.role === 'performer')).toHaveLength(30);
+    expect(credits.filter((c) => c.role !== 'performer')).toHaveLength(9);
+  });
+
+  const rel = (type: string, extra: Record<string, unknown> = {}, artist: Record<string, unknown> = {}) =>
+    ({ type, 'target-type': 'artist', attributes: [], ...extra, artist: { id: BLAKEY, name: 'X', type: 'Person', ...artist } });
+  const one = (relations: unknown[], tracked = false) => {
+    const r = { id: 'r', title: 't', media: [{ tracks: [{ number: 'A1', title: 'a', recording: { relations: tracked ? relations : [] } }] }], relations: tracked ? [] : relations };
+    return creditsOf(r as unknown as MbRelease);
+  };
+
+  it.each([
+    ['vocal with no attribute', rel('vocal'), { role: 'performer', detail: 'vocals' }],
+    ['vocal with one', rel('vocal', { attributes: ['lead vocals'] }), { role: 'performer', detail: 'lead vocals' }],
+    ['a plain performer', rel('performer'), { role: 'performer', detail: null }],
+    ['a mix engineer', rel('mix'), { role: 'engineer', detail: 'mix' }],
+    ['a mastering engineer', rel('mastering'), { role: 'engineer', detail: 'mastering' }],
+    ['an engineer', rel('engineer'), { role: 'engineer', detail: null }],
+    ['an executive producer', rel('producer', { attributes: ['executive'] }), { role: 'producer', detail: 'executive' }],
+    ['an arranger', rel('arranger'), { role: 'arranger', detail: null }],
+    ['a conductor', rel('conductor'), { role: 'conductor', detail: null }],
+  ])('maps %s', (_case, relation, expected) => {
+    expect(one([relation]).credits).toEqual([expect.objectContaining({ ...expected, track: null })]);
+  });
+
+  it('ignores relationship types it has no role for', () => {
+    expect(one([rel('photography'), rel('design/illustration')])).toEqual({ people: [], credits: [] });
+  });
+
+  it('keeps the name as printed when it differs, and reads a group as a group', () => {
+    const { people: p, credits: c } = one([rel('performer', { 'target-credit': 'The Messengers' }, { name: 'Jazz Messengers', type: 'Group' })]);
+    expect(p[0]!.kind).toBe('group');
+    expect(c[0]!.creditedAs).toBe('The Messengers');
+    expect(one([rel('performer', { 'target-credit': 'X' })]).credits[0]!.creditedAs).toBeNull();
+  });
+
+  it('counts a work “writer” as composer, detail writer', () => {
+    const work = { type: 'performance', 'target-type': 'work', work: { title: 'w', relations: [rel('writer')] } };
+    expect(one([work], true).credits).toEqual([expect.objectContaining({ role: 'composer', detail: 'writer', track: 0 })]);
+  });
+
+  it('is empty for a release with no relationships', () => {
+    expect(creditsOf({ id: 'r', title: 't' })).toEqual({ people: [], credits: [] });
+  });
+});
+
+describe('toReleaseFields — people', () => {
+  const blakey = (row: Record<string, unknown>) => toReleaseFields(release, [], [{ id: 'ours', name: 'art blakey', musicbrainzId: null, ...row }]).people.find((p) => p.name === 'Art Blakey')!;
+
+  it('matches ours by MusicBrainz id first, whatever the name', () => {
+    expect(blakey({ name: 'Buhaina', musicbrainzId: BLAKEY, kind: 'person' }).match).toEqual({ id: 'ours', name: 'Buhaina', kind: 'person', by: 'musicbrainz' });
+  });
+
+  it('offers a same-name artist with no MusicBrainz id as a name match', () => {
+    expect(blakey({}).match).toEqual({ id: 'ours', name: 'art blakey', kind: 'unknown', by: 'name' });
+  });
+
+  it('never matches a same-name artist that is a different MusicBrainz artist', () => {
+    expect(blakey({ musicbrainzId: '00000000-0000-4000-8000-000000000000' }).match).toBeNull();
   });
 });
