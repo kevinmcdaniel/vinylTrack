@@ -63,6 +63,12 @@ To change them, use the **Credits** box on the album's **Edit** page: one line p
 
 **Look up on MusicBrainz** fills Personnel in for you: its confirm screen has a **Personnel** row saying how many people it brings and who's new. When someone has the same name as a person you already have, it asks whether they're the same (ticked); untick it if they're not, and they're added as someone new.
 
+### Bands and their members
+
+A band's page lists its **Members** with the years they were in it, and a musician's page lists the bands they were a **Member of**.
+
+To fill them in, open the band's page, tap **Edit** and use the **Members** box: one line per person, like `Bobby Timmons | 1958–1961 | piano`. The years and the instrument can be left off, and `1982–` means from 1982 on. Someone who left and came back gets a line for each time. A name that's already an artist in vinylTrack links to their page; anyone else is just listed by name. Set **Kind** to **Group** while you're there. A person can't have members.
+
 ### Look it up on MusicBrainz
 
 Instead of typing everything in, open the album's **Edit** page and tap **Look up on MusicBrainz**. It searches with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
