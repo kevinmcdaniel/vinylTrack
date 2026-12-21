@@ -1,0 +1,29 @@
+meta {
+  name: get artist by id (members)
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/artist/{{artistId}}
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("lists each stint in the order written, linked to nobody", function() {
+    const members = res.body.data.members;
+    expect(members.map((m) => [m.beginYear, m.endYear, m.detail])).to.eql([[1958, 1961, "piano"], [1964, null, null]]);
+    expect(members[0].artist).to.equal(null);
+    expect(res.body.data.memberOf).to.eql([]);
+  });
+}

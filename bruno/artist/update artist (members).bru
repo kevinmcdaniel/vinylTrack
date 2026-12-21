@@ -1,0 +1,41 @@
+meta {
+  name: update artist (members)
+  type: http
+  seq: 11
+}
+
+patch {
+  url: {{baseUrl}}/api/artist/{{artistId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "kind": "group",
+    "members": [
+      { "memberName": "_BRUNO_ Member", "beginYear": 1958, "endYear": 1961, "detail": "piano" },
+      { "memberName": "_BRUNO_ Member", "beginYear": 1964 }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.status: eq 200
+}
+
+tests {
+  test("is a group now", function() {
+    expect(res.body.data.kind).to.equal("group");
+  });
+}
+
+docs {
+  #170: a group's members ride on the artist write, the whole list at once.
+  They go with the artist in cleanup.
+}
