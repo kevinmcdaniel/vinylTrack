@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ValidationError, ConflictError, NotFoundError } from '../common/errorHandler.js';
 import { routeParam } from '../common/utils.js';
 import { accessibleCollectionIds } from '../common/policy.js';
-import { parseMusicbrainzId } from '../common/fields.js';
+import { parseMembers, parseMusicbrainzId } from '../common/fields.js';
 import {
   listArtistsService,
   getArtistService,
@@ -14,7 +14,7 @@ import {
 const isPrismaError = (error: unknown, code: string): boolean =>
   typeof error === 'object' && error !== null && 'code' in error && (error as { code?: string }).code === code;
 
-// #168: the MusicBrainz artist this row is, and what kind of artist.
+// #168: the MusicBrainz artist this row is, and what kind of artist; #170: who is in it.
 const ARTIST_KINDS = ['person', 'group', 'unknown'] as const;
 const parseKind = (value: unknown) => {
   if (value === undefined) return undefined;
@@ -24,6 +24,7 @@ const parseKind = (value: unknown) => {
 const identity = (body: Record<string, unknown>) => ({
   musicbrainzId: parseMusicbrainzId(body.musicbrainzId, 'musicbrainzId'),
   kind: parseKind(body.kind),
+  members: parseMembers(body.members),
 });
 // One MusicBrainz artist is one of ours: the unique index refuses a second.
 const duplicateId = (error: unknown) =>

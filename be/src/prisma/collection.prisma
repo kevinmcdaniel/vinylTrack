@@ -59,7 +59,37 @@ model artist {
   albums   album_artist[]
   wantItems want_item[]
   credits  credit[]
+  // Who is in this group, and the groups this artist is in (#170).
+  members  artist_member[] @relation("group")
+  memberOf artist_member[] @relation("member")
   @@index([name])
+}
+
+// One stint of one member in a group (#170); someone who left and came back
+// has two. The row is the group's own data and goes with it. It stands
+// without an artist: memberName is always there, memberId only when the
+// member is one of our artists, and deleting that artist leaves the name.
+model artist_member {
+  id         String  @id @default(uuid())
+  groupId    String
+  group      artist  @relation("group", fields: [groupId], references: [id], onDelete: Cascade)
+  memberId   String?
+  member     artist? @relation("member", fields: [memberId], references: [id], onDelete: SetNull)
+  // The name as the source gives it.
+  memberName String
+  // The member's MusicBrainz artist: a row with no memberId links itself when
+  // an artist with this id turns up.
+  memberMusicbrainzId String?
+  beginYear  Int?
+  endYear    Int?
+  // The instrument or role, when the source gives one.
+  detail     String?
+  // musicbrainz | discogs | manual
+  source     String
+  sortOrder  Int
+  @@index([groupId, sortOrder])
+  @@index([memberId])
+  @@index([memberMusicbrainzId])
 }
 
 // The release/edition. Format is edition-specific and lives here, not on copy —
