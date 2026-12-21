@@ -6,7 +6,7 @@ const member = (memberName: string, extra: Partial<GroupMember> = {}): GroupMemb
   artist: null, memberName, memberMusicbrainzId: null, beginYear: null, endYear: null, detail: null, source: 'manual', ...extra,
 });
 const morgan = { id: 'ar-lm', name: 'Lee Morgan' };
-const parse = (text: string, { artists = [morgan], existing = [] as GroupMember[] } = {}) =>
+const parse = (text: string, { artists = [morgan] as { id: string; name: string; musicbrainzId?: string | null }[], existing = [] as GroupMember[] } = {}) =>
   parseMemberText(text, { groupId: 'ar-g', artists, existing });
 const sent = (memberName: string, extra = {}) => ({
   memberId: null, memberName, memberMusicbrainzId: null, beginYear: null, endYear: null, detail: null, source: 'manual', ...extra,
@@ -77,6 +77,16 @@ describe('parseMemberText', () => {
     expect(parse('Lee Morgan | 1958–1961', { existing })).toEqual({ members: [
       sent('Lee Morgan', { memberId: 'ar-lm', memberMusicbrainzId: 'mb-lm', beginYear: 1958, endYear: 1961 }),
     ] });
+  });
+
+  // The BE refuses a row whose artist has another MusicBrainz id, so one that
+  // got its id after the row was linked must not block every later save.
+  it('drops a linked line’s MusicBrainz id when our artist now has another', () => {
+    const existing = [member('Lee Morgan', { artist: morgan, memberMusicbrainzId: 'mb-old', source: 'musicbrainz' })];
+    expect(parse('Lee Morgan', { existing, artists: [{ ...morgan, musicbrainzId: 'mb-new' }] }))
+      .toMatchObject({ members: [{ memberId: 'ar-lm', memberMusicbrainzId: null }] });
+    expect(parse('Lee Morgan', { existing, artists: [{ ...morgan, musicbrainzId: null }] }))
+      .toMatchObject({ members: [{ memberId: 'ar-lm', memberMusicbrainzId: 'mb-old' }] });
   });
 
   // Same name, but MusicBrainz says someone else: an edit elsewhere in the

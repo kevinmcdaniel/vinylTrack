@@ -91,10 +91,15 @@ const replaceMembers = async (tx: Prisma.TransactionClient, groupId: string, mem
     where: { OR: [{ id: { in: memberIds } }, { musicbrainzId: { in: musicbrainzIds } }] },
     select: { id: true, musicbrainzId: true },
   });
-  const known = new Set(artists.map((a) => a.id));
+  const known = new Map(artists.map((a) => [a.id, a.musicbrainzId]));
   const byMusicbrainzId = new Map(artists.map((a) => [a.musicbrainzId, a.id]));
   const data = members.map((m, i) => {
     if (m.memberId && !known.has(m.memberId)) throw new ValidationError(`members[${i}].memberId does not exist.`);
+    // The two ids must be one person: ours with no id yet is fine.
+    const theirs = m.memberId && known.get(m.memberId);
+    if (theirs && m.memberMusicbrainzId && theirs !== m.memberMusicbrainzId) {
+      throw new ValidationError(`members[${i}].memberMusicbrainzId is not that of its memberId.`);
+    }
     const memberId = m.memberId ?? (m.memberMusicbrainzId ? byMusicbrainzId.get(m.memberMusicbrainzId) ?? null : null);
     if (memberId === groupId) throw new ValidationError(`members[${i}].memberId is the group itself.`);
     return { ...m, memberId, groupId, sortOrder: i };

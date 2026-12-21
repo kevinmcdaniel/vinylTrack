@@ -4,7 +4,8 @@ import { redirect } from 'next/navigation';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
 import { parseCreditText, type CreditPayload, type ParsedCredit, type TrackRef } from '@/lib/credits';
-import { parseTracks, sameTrackText } from '@/lib/tracks';
+import { sameText } from '@/lib/formFields';
+import { parseTracks } from '@/lib/tracks';
 import type { AlbumDetail, Artist, Label, LabelAbbreviation } from '@/lib/types';
 
 const field = (formData: FormData, name: string) => {
@@ -45,7 +46,7 @@ export async function updateAlbum(formData: FormData) {
   // rounds lengths to the second and can't hold every title.
   const raw = formData.get('tracks');
   const original = formData.get('tracksOriginal');
-  const changed = typeof original !== 'string' || !sameTrackText(String(raw ?? ''), original);
+  const changed = typeof original !== 'string' || !sameText(String(raw ?? ''), original);
   if (formData.has('tracks') && changed) {
     const parsed = parseTracks(typeof raw === 'string' ? raw : '');
     if (parsed.error) redirect(`/album/${enc(id)}/edit?error=tracks-${parsed.error}&line=${parsed.line}`);
@@ -56,7 +57,7 @@ export async function updateAlbum(formData: FormData) {
   // list this save writes, or the album's own when the tracks are unchanged.
   const rawCredits = formData.get('credits');
   const creditsOriginal = formData.get('creditsOriginal');
-  if (typeof rawCredits === 'string' && (typeof creditsOriginal !== 'string' || !sameTrackText(rawCredits, creditsOriginal))) {
+  if (typeof rawCredits === 'string' && (typeof creditsOriginal !== 'string' || !sameText(rawCredits, creditsOriginal))) {
     const [album, artists] = await Promise.all([
       apiGet<AlbumDetail>(`/album/${enc(id)}`),
       apiGet<Artist[]>('/artist'),

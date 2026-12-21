@@ -49,7 +49,7 @@ const parseYears = (text: string): { beginYear: number | null; endYear: number |
  */
 export const parseMemberText = (
   text: string,
-  { groupId, artists, existing }: { groupId: string; artists: { id: string; name: string }[]; existing: GroupMember[] },
+  { groupId, artists, existing }: { groupId: string; artists: { id: string; name: string; musicbrainzId?: string | null }[]; existing: GroupMember[] },
 ): { members: MemberPayload[] } | { error: MemberTextError; line: number } => {
   const members: MemberPayload[] = [];
   const untouched = new Set(existing);
@@ -70,8 +70,12 @@ export const parseMemberText = (
     const kept = exact ?? named[0];
     // A plain-text row with nothing to say who it is can still become our artist.
     if (kept && (kept.artist || kept.memberMusicbrainzId)) {
+      // The link is what the page shows, so it wins over an id our artist
+      // has since had replaced; the BE refuses a row whose two ids disagree.
+      const theirs = artists.find((a) => a.id === kept.artist?.id)?.musicbrainzId;
       members.push({
-        memberId: kept.artist?.id ?? null, memberName: kept.memberName, memberMusicbrainzId: kept.memberMusicbrainzId,
+        memberId: kept.artist?.id ?? null, memberName: kept.memberName,
+        memberMusicbrainzId: theirs && theirs !== kept.memberMusicbrainzId ? null : kept.memberMusicbrainzId,
         ...years, detail, source: exact?.source ?? 'manual',
       });
       continue;

@@ -133,6 +133,17 @@ describe('linking by MusicBrainz id', () => {
     expect((await get(timmons)).memberOf).toMatchObject([{ artist: { id: group } }]);
   });
 
+  it('406s a memberId whose artist is a different MusicBrainz artist', async () => {
+    const [has, sentId] = ['a0000000-0000-4000-8000-000000000005', 'a0000000-0000-4000-8000-000000000006'];
+    const ours = await make('Someone Else', { musicbrainzId: has });
+    const group = await make('Mismatch');
+    const res = await patch(group, { members: [{ memberName: 'A' }, { memberName: 'X', memberId: ours, memberMusicbrainzId: sentId }] });
+    expect(res.status).toBe(406);
+    expect(res.body.message).toMatch(/members\[1\]\.memberMusicbrainzId/);
+    expect((await get(group)).members).toEqual([]);
+    expect((await patch(group, { members: [{ memberName: 'X', memberId: ours, memberMusicbrainzId: has }] })).status).toBe(200);
+  });
+
   it('never moves a row already linked to someone', async () => {
     const id = 'a0000000-0000-4000-8000-000000000004';
     const ours = await make('Already Linked');

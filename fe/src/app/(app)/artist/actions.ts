@@ -3,9 +3,8 @@
 import { redirect } from 'next/navigation';
 import { apiGet, apiPatch } from '@/lib/api';
 import { actionErrorCode } from '@/lib/actionErrors';
-import { field } from '@/lib/formFields';
+import { field, sameText } from '@/lib/formFields';
 import { parseMemberText } from '@/lib/members';
-import { sameTrackText } from '@/lib/tracks';
 import type { Artist, ArtistDetail } from '@/lib/types';
 
 const enc = encodeURIComponent;
@@ -29,7 +28,7 @@ export async function updateArtist(formData: FormData) {
   const original = formData.get('membersOriginal');
   if (typeof text === 'string') {
     if (kind === 'person' && text.trim()) redirect(`${edit}?error=members-person`);
-    if (typeof original !== 'string' || !sameTrackText(text, original)) {
+    if (typeof original !== 'string' || !sameText(text, original)) {
       const [artist, artists] = await Promise.all([apiGet<ArtistDetail>(path), apiGet<Artist[]>('/artist')]);
       const parsed = parseMemberText(text, { groupId: artist.id, artists, existing: artist.members ?? [] });
       if ('error' in parsed) redirect(`${edit}?error=members-${parsed.error}&line=${parsed.line}`);
