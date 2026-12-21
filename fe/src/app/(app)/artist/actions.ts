@@ -29,7 +29,9 @@ export async function updateArtist(formData: FormData) {
   if (typeof text === 'string') {
     if (kind === 'person' && text.trim()) redirect(`${edit}?error=members-person`);
     if (typeof original !== 'string' || !sameText(text, original)) {
-      const [artist, artists] = await Promise.all([apiGet<ArtistDetail>(path), apiGet<Artist[]>('/artist')]);
+      const read = await Promise.all([apiGet<ArtistDetail>(path), apiGet<Artist[]>('/artist')]).catch(actionErrorCode);
+      if (typeof read === 'string') redirect(`${edit}?error=${read}`);
+      const [artist, artists] = read;
       const parsed = parseMemberText(text, { groupId: artist.id, artists, existing: artist.members ?? [] });
       if ('error' in parsed) redirect(`${edit}?error=members-${parsed.error}&line=${parsed.line}`);
       body.members = parsed.members;

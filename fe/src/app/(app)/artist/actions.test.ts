@@ -80,6 +80,15 @@ describe('updateArtist (#170)', () => {
     expect(sent()).toMatchObject({ kind: 'person', members: [] });
   });
 
+  it('treats an artist deleted meanwhile like any refusal, even when reading its members', async () => {
+    apiGet.mockRejectedValue(new ApiError(404, 'x'));
+    await expect(updateArtist(form({ members: 'A', membersOriginal: '' }))).rejects.toThrow('REDIRECT /artist/ar-g/edit?error=not-found');
+    expect(apiPatch).not.toHaveBeenCalled();
+    const boom = new ApiError(503, 'down');
+    apiGet.mockRejectedValue(boom);
+    await expect(updateArtist(form({ members: 'A', membersOriginal: '' }))).rejects.toBe(boom);
+  });
+
   it('turns a refusal into ?error= and lets anything unexpected through', async () => {
     backend();
     apiPatch.mockRejectedValue(new ApiError(406, 'x'));
