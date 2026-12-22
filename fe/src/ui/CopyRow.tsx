@@ -1,5 +1,8 @@
 import Link from 'next/link';
+import Avatar from './Avatar';
+import ConditionTag from './ConditionTag';
 import LocationPath from './LocationPath';
+import { card, metaLine } from './styles';
 import { locationPath, showsPhysicalDetail } from '@/lib/filters';
 import { storeLabel } from '@/lib/stores';
 import type { Copy } from '@/lib/types';
@@ -27,27 +30,21 @@ export default function CopyRow({ copy, collectionKind }: { copy: Copy; collecti
   const acquired = physical ? formatAcquired(copy) : null;
   const ownerName = copy.owner.name;
   return (
-    <li className="rounded-lg border border-black/10 p-3 dark:border-white/15">
-      <LocationPath location={copy.location} />
-      {ownerName && (
-        <>
-          <span aria-hidden="true" className="mx-1.5 opacity-40">
-            ·
-          </span>
-          <span className="text-sm opacity-70">{ownerName}</span>
-        </>
-      )}
-      {physical && copy.condition && (
-        <span className="ml-2 rounded bg-black/5 px-1.5 py-0.5 text-xs dark:bg-white/10">
-          {copy.condition}
-        </span>
-      )}
-      {acquired && <div className="mt-1 text-xs opacity-60">{acquired}</div>}
-      {copy.notes && <div className="mt-1 text-sm opacity-80">{copy.notes}</div>}
+    <li className={`${card} flex items-start gap-3 p-3`}>
+      <Avatar owner={copy.owner} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="min-w-0 truncate font-semibold text-text">{ownerName}</span>
+          {physical && copy.condition && <ConditionTag condition={copy.condition} />}
+        </div>
+        <div className="text-sm"><LocationPath location={copy.location} /></div>
+        {acquired && <div className={`mt-1 ${metaLine}`}>{acquired}</div>}
+        {copy.notes && <div className="mt-1 text-sm text-text-secondary">{copy.notes}</div>}
+      </div>
       <Link
         href={`/copy/${encodeURIComponent(copy.id)}/edit`}
         aria-label={`Edit ${ownerName}'s copy in ${locationPath(copy.location)}`}
-        className="mt-1 inline-block text-sm text-primary underline"
+        className="shrink-0 text-sm text-primary underline"
       >
         Edit
       </Link>

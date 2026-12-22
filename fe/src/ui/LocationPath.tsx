@@ -8,7 +8,7 @@ import type { Location } from '@/lib/types';
  */
 export default function LocationPath({ location }: { location: Location }) {
   return (
-    <Link href={`/location/${encodeURIComponent(location.id)}`} className="font-medium underline decoration-border underline-offset-2">
+    <Link href={`/location/${encodeURIComponent(location.id)}`} className="text-primary underline underline-offset-2">
       {locationPath(location)}
     </Link>
   );

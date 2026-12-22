@@ -13,6 +13,10 @@ const SELECTS = [
   { key: 'genre', label: 'Any genre' },
 ] as const;
 
+/** `min-w-0`: without it a select is as wide as its longest option, wider than a phone (#18). */
+const filterSelect = (active: boolean) =>
+  `min-w-0 flex-1 rounded-md border px-2 py-1.5 text-sm ${active ? 'border-primary-border bg-primary-bg text-primary' : 'border-border-strong bg-surface text-text-secondary'}`;
+
 /**
  * Filters live in the URL, not component state: the list is fetched on the
  * server, so changing a filter is a navigation. That also makes any filtered
@@ -53,16 +57,16 @@ export default function FilterBar({ options }: { options: FilterOptions }) {
           aria-label="Search by title"
           placeholder="Search by title"
           defaultValue={q}
-          className="w-full rounded-md border border-black/15 bg-transparent px-3 py-2 text-base dark:border-white/20"
+          className="w-full rounded-full border border-border-strong bg-surface px-4 py-2 text-base text-text placeholder:text-text-muted"
         />
       </form>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex gap-2">
         <select
           aria-label="Artist"
           value={params.get('artistId') ?? ''}
           onChange={(e) => navigate('artistId', e.target.value)}
-          className="flex-1 rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20"
+          className={filterSelect(params.has('artistId'))}
         >
           <option value="">Any artist</option>
           {options.artists.map((a) => (
@@ -78,7 +82,7 @@ export default function FilterBar({ options }: { options: FilterOptions }) {
             aria-label={key === 'format' ? 'Format' : 'Genre'}
             value={params.get(key) ?? ''}
             onChange={(e) => navigate(key, e.target.value)}
-            className="flex-1 rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-sm dark:border-white/20"
+            className={filterSelect(params.has(key))}
           >
             <option value="">{label}</option>
             {selectValues[key].map((v) => (
@@ -94,7 +98,7 @@ export default function FilterBar({ options }: { options: FilterOptions }) {
         <button
           type="button"
           onClick={() => router.push(pathname)}
-          className="self-start text-sm underline opacity-70"
+          className="self-start text-sm text-primary underline"
         >
           Clear filters
         </button>

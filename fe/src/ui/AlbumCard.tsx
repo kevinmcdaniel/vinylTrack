@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import type { Album } from '@/lib/types';
+import { card, metaLine } from './styles';
 
 /** One row in the collection list. Mobile-first: a tap target, not a table row. */
 export default function AlbumCard({ album }: { album: Album }) {
@@ -7,13 +8,13 @@ export default function AlbumCard({ album }: { album: Album }) {
   return (
     <Link
       href={`/album/${album.id}`}
-      className="block rounded-lg border border-black/10 p-3 active:bg-black/5 dark:border-white/15 dark:active:bg-white/5"
+      className={`${card} block p-3 active:bg-surface-alt`}
     >
-      <div className="font-medium leading-snug">{album.title}</div>
+      <div className="font-semibold leading-snug text-text">{album.title}</div>
       {album.artists.length > 0 && (
-        <div className="mt-0.5 text-sm opacity-80">{album.artists.map((a) => a.name).join(', ')}</div>
+        <div className="mt-0.5 text-sm text-text-secondary">{album.artists.map((a) => a.name).join(', ')}</div>
       )}
-      {meta && <div className="mt-1 text-xs uppercase tracking-wide opacity-55">{meta}</div>}
+      {meta && <div className={`mt-1 ${metaLine}`}>{meta}</div>}
     </Link>
   );
 }

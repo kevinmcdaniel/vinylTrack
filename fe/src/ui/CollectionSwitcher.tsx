@@ -22,7 +22,7 @@ export default function CollectionSwitcher({
         aria-label="Collection"
         value={currentId}
         onChange={(e) => router.push(`/collection/${e.target.value}`)}
-        className="w-full rounded-md border border-black/15 bg-transparent px-2 py-1.5 text-base font-medium dark:border-white/20"
+        className="w-full min-w-0 rounded-md border border-primary-border bg-primary-bg px-2 py-2 text-base font-semibold text-primary"
       >
         {collections.map((c) => (
           <option key={c.id} value={c.id}>

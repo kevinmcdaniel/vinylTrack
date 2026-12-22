@@ -27,14 +27,14 @@ export default function LocationFields({ location, locations, byId, defaultKind 
         <input id={`name-${suffix}`} name="name" required defaultValue={location?.name} placeholder="e.g. Basement" className={locationInput} />
       </label>
       <div className="flex gap-2">
-        <label className="flex flex-1 flex-col gap-1 text-sm text-text" htmlFor={`kind-${suffix}`}>
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-text" htmlFor={`kind-${suffix}`}>
           Kind
           <select id={`kind-${suffix}`} name="kind" defaultValue={kind} className={locationInput}>
             <option value="physical">Physical</option>
             <option value="digital">Digital</option>
           </select>
         </label>
-        <label className="flex flex-1 flex-col gap-1 text-sm text-text" htmlFor={`parent-${suffix}`}>
+        <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm text-text" htmlFor={`parent-${suffix}`}>
           Inside
           <select id={`parent-${suffix}`} name="parentLocationId" defaultValue={location?.parentLocationId ?? ''} className={locationInput}>
             <option value="">Nothing (top level)</option>

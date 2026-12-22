@@ -74,9 +74,9 @@ These live in wireframe code rather than in markup, so they are listed here:
 | chip / tab / room picker, active | `primary-bg` | `primary` |
 | chip / tab / room picker, inactive | `surface` (tab: transparent) | `text-secondary` |
 
-The wireframe only shows `NM`, `VG+` and `VG`. Proposed for the rest of the Goldmine scale, keeping the wireframe's `VG` = warn: `M` success, `VG-`/`G+`/`G` warn, `F`/`P` danger (`danger-bg`/`danger-text`). Not settled yet (#18).
+The wireframe only shows `NM`, `VG+` and `VG`. The rest of the Goldmine scale keeps the wireframe's `VG` = warn: `M` success, `VG-`/`G+`/`G` warn, `F`/`P` danger (`danger-bg`/`danger-text`). The field is free text, so any other value is drawn like none (`fe/src/ui/ConditionTag.tsx`).
 
-Owner avatars use a fixed color per owner (`primary`, `accent-purple`, `accent-green`, falling back to `text-tertiary`). The initial is `primary-text` on `primary` and `on-accent` on the others. With real data the color should be derived from the owner id, so it is stable and doesn't depend on a hand-written table.
+Owner avatars use a fixed color per owner (`primary`, `accent-purple` or `accent-green`), hashed from the owner id so it is stable (`fe/src/ui/Avatar.tsx`). The initial is `primary-text` on `primary` and `on-accent` on the others. Two owners can share a color, so the name always sits beside the avatar.
 
 ## Typography
 
@@ -129,8 +129,9 @@ These are the building blocks the wireframe repeats. Each should become one comp
 
 - **Mobile.** Sticky header with the screen title (display font) and a round `＋` add button. Content scrolls. A bottom tab bar holds mono labels, and the active tab gets a 2px `primary` top border. Tabs: Collections, Want list, Account.
 - **Desktop.** Top bar with the wordmark, pill tabs and the account avatar. Below it, a collection rail on the left, then the album list with search and chips, then album detail in a third pane.
+- **Nothing wider than the phone.** A flex item holding a `<select>` needs `min-w-0`, or it is as wide as its longest option. On touch devices `globals.css` sets form fields to 16px, because iOS Safari zooms in on a focused field below that and the page then pans sideways.
 - The current app shell (`fe/src/app/(app)/layout.tsx`) is a single `max-w-2xl` column with a header and no tab bar. Moving to this layout is part of the remaining work.
 
 ## Remaining work
 
-The tokens, fonts and theme picker are wired in. No component has been rebuilt against them yet: the 14 files on the `LEGACY` list in `fe/src/ui/colorTokens.test.ts` still use ad-hoc `black/10`, `white/15`, `red-500` and `blue-600` utilities, and each restyle takes files off it. See [issue #18](https://github.com/kevinmcdaniel/vinylTrack/issues/18) for the task breakdown.
+The tokens, fonts and theme picker are wired in. The browse screens (collection, album, artist, want list) use them, sharing the class strings in `fe/src/ui/styles.ts`. The auth and admin files still on the `LEGACY` list in `fe/src/ui/colorTokens.test.ts` use ad-hoc `black/10`, `white/15`, `red-500` and `blue-600` utilities, and each restyle takes files off it. See [issue #18](https://github.com/kevinmcdaniel/vinylTrack/issues/18) for the task breakdown.

@@ -4,6 +4,7 @@ type Action = (formData: FormData) => Promise<void>;
 type Actions = { update: Action; remove: Action };
 
 const input = 'rounded-md border border-border bg-surface px-2 py-1 text-sm text-text';
+import { card } from './styles';
 import { groupWants, matchLines, wantArtists, wantTitle } from '@/lib/wants';
 
 /**
@@ -64,7 +65,7 @@ function Group({
   if (wants.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+      <h2 className={`self-start rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold ${title === 'Must-have' ? 'bg-danger-bg text-danger-text' : 'bg-surface-alt text-text-tertiary'}`}>
         {title} <span className="font-mono">({wants.length})</span>
       </h2>
       <ul className="flex flex-col gap-2">
@@ -73,7 +74,7 @@ function Group({
           const collection = collectionNames.get(want.collectionId) ?? 'this collection';
           const artists = wantArtists(want);
           return (
-            <li key={want.id} className="rounded-xl border border-border bg-surface p-3">
+            <li key={want.id} className={`${card} p-3`}>
               <p className="font-medium leading-snug text-text">{wantTitle(want)}</p>
               {artists && <p className="text-sm text-text-secondary">{artists}</p>}
               {showCollection && <p className="mt-0.5 text-xs text-text-muted">{collection}</p>}

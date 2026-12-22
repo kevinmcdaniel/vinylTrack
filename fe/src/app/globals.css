@@ -12,6 +12,21 @@ body {
   font-family: "Hanken Grotesk", system-ui, sans-serif;
 }
 
+/* A long unbroken word (a pasted URL) wraps instead of widening the page. */
+body {
+  overflow-wrap: break-word;
+}
+
+/* iOS Safari zooms in on a focused field under 16px and stays zoomed, so the
+   page then pans sideways (#18). The :not()s also outrank Tailwind's text-sm. */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"]),
+  select:not([multiple]),
+  textarea:not([hidden]) {
+    font-size: 16px;
+  }
+}
+
 /* Want form (#8): show only the half the Album/Artist choice names, with no JS.
    Both halves stay in the form; the action reads only the one `kind` names. */
 .want-form:has(input[name="kind"][value="artist"]:checked) .want-album,

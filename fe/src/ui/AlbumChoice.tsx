@@ -133,7 +133,7 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
 
       <div className="album-existing flex flex-col gap-3">
         <div className="flex items-end gap-2">
-          <label className={`${label} flex-1`}>
+          <label className={`${label} min-w-0 flex-1`}>
             Find an album
             <input
               type="search"

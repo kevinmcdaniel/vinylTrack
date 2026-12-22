@@ -8,16 +8,16 @@ export default function Loading() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true" aria-live="polite">
       <span className="sr-only">Loading…</span>
-      <div className="h-10 animate-pulse rounded-md bg-black/5 dark:bg-white/10" />
-      <div className="h-10 animate-pulse rounded-md bg-black/5 dark:bg-white/10" />
+      <div className="h-10 animate-pulse rounded-md bg-border" />
+      <div className="h-10 animate-pulse rounded-md bg-border" />
       <div className="flex gap-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-8 flex-1 animate-pulse rounded-md bg-black/5 dark:bg-white/10" />
+          <div key={i} className="h-8 flex-1 animate-pulse rounded-md bg-border" />
         ))}
       </div>
       <ul className="flex flex-col gap-2">
         {[0, 1, 2, 3].map((i) => (
-          <li key={i} className="h-16 animate-pulse rounded-lg bg-black/5 dark:bg-white/10" />
+          <li key={i} className="h-16 animate-pulse rounded-lg bg-border" />
         ))}
       </ul>
     </div>
