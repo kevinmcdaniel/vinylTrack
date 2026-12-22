@@ -62,12 +62,13 @@ describe('/artist/[id]/lookup (#170)', () => {
     expect(text(out)).toContain('Jymie Merritt | 1957–1962 | bass');
   });
 
-  it('has nothing to use when MusicBrainz lists no members, or no such artist', async () => {
-    for (const lookup of [reply(200, { ...found, members: [] }), reply(404)]) {
-      const out = await render({ lookup });
-      expect(out).toContain('no members');
-      expect(out).not.toContain('<form');
-    }
+  it.each([
+    ['lists no members', reply(200, { ...found, members: [] }), 'lists no members'],
+    ['no longer has the artist', reply(404), 'no longer has this artist'],
+  ])('has nothing to use when MusicBrainz %s, and says which', async (_case, lookup, message) => {
+    const out = await render({ lookup });
+    expect(out).toContain(message);
+    expect(out).not.toContain('<form');
   });
 
   it('says so when MusicBrainz is busy', async () => {

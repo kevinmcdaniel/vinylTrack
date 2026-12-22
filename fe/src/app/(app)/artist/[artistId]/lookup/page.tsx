@@ -80,7 +80,10 @@ export default async function MemberLookupPage({ params, searchParams }: Props) 
       )}
 
       {!busy && members.length === 0 && (
-        <p className="text-sm text-text-muted">MusicBrainz lists no members for this artist. You can add them by hand on the Edit page.</p>
+        <p className="text-sm text-text-muted">
+          {found ? 'MusicBrainz lists no members for this artist.' : 'MusicBrainz no longer has this artist.'} You can add members by hand on
+          the Edit page.
+        </p>
       )}
 
       {members.length > 0 && (
