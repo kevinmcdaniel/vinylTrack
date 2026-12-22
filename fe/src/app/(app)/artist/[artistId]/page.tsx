@@ -84,6 +84,12 @@ export default async function ArtistPage({ params }: { params: Promise<{ artistI
           <Link href={`/artist/${encodeURIComponent(artist.id)}/edit`} className="text-sm text-primary underline">Edit</Link>
         </div>
         {artist.notes && <p className="mt-2 text-sm opacity-80">{artist.notes}</p>}
+        {/* The album lookup adds a band without a kind, so only a person is ruled out (#170). */}
+        {artist.musicbrainzId && artist.kind !== 'person' && (
+          <Link href={`/artist/${encodeURIComponent(artist.id)}/lookup`} className="mt-2 inline-block text-sm text-primary underline">
+            Look up members on MusicBrainz
+          </Link>
+        )}
       </div>
 
       {artist.albums.length === 0 && appearances.length === 0 && (

@@ -1,0 +1,20 @@
+meta {
+  name: artist (not a musicbrainz id)
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/lookup/musicbrainz/artist/not-an-id
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}

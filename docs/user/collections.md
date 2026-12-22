@@ -69,6 +69,8 @@ A band's page lists its **Members** with the years they were in it, and a musici
 
 To fill them in, open the band's page, tap **Edit** and use the **Members** box: one line per person, like `Bobby Timmons | 1958–1961 | piano`. The years and the instrument can be left off, and `1982–` means from 1982 on. Someone who left and came back gets a line for each time. A name that's already an artist in vinylTrack links to their page; anyone else is just listed by name. Set **Kind** to **Group** while you're there. A person can't have members.
 
+If the band came from MusicBrainz, its page has **Look up members on MusicBrainz**. The next screen lists who MusicBrainz says was in it and when. Someone we already have says *is our* and their name; when only the name is the same, there's a ticked box, so untick it if it's a different person. Everyone else is *name only*: they're listed on the band's page, and nobody is added as an artist. Tap **Use these members** and they replace whatever was in the **Members** box before.
+
 ### Look it up on MusicBrainz
 
 Instead of typing everything in, open the album's **Edit** page and tap **Look up on MusicBrainz**. It searches with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.

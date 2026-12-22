@@ -1,0 +1,26 @@
+{
+  "id": "209ddf15-ee0a-41a1-a1f5-6f4c0409d2ee",
+  "name": "Art Blakey & The Jazz Messengers",
+  "type": "Group",
+  "relations": [
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1958", "end": "1961", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "ef05197e-aacb-4dbf-9cc4-2a9abee82f03", "name": "Bobby Timmons", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1959", "end": "1963", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "2379937f-6e0d-46a2-b8ff-633fafd72002", "name": "Wayne Shorter", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1974", "end": "1979", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "6d12db6a-9897-4e32-bc40-62cc3ad5ff90", "name": "David Schnitter", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1976", "end": "1980", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "eb0f86f3-55f1-42bd-bc2b-ca1cb396fed6", "name": "Valery Ponomarev", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1977", "end": "1980", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "e0d67ac8-c2d7-4b84-af1d-32cc69f991af", "name": "Dennis Irwin", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1977", "end": "1981", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "72973c64-6c99-42c8-a88b-57c6db670b4c", "name": "Bobby Watson", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1978", "end": "1982", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "8bf437e3-21a0-44dc-b38d-609141c24378", "name": "James Williams", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1982", "end": "1986", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "f21be110-0169-45f5-b5e7-c64a71d218e5", "name": "Terence Blanchard", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": "1982", "end": "1986", "ended": true, "attributes": [], "target-credit": "", "artist": {"id": "d3da4ae7-1632-453b-858f-16f4a23c1e8f", "name": "Jean Toussaint", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": ["drums (drum set)", "eponymous"], "target-credit": "", "artist": {"id": "601e7466-eaf5-4a91-9909-ffd770b7e04a", "name": "Art Blakey", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "f054619c-6cce-4acf-a6a3-30eab317f362", "name": "Essiet Essiet", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "6fd80c7c-f1da-4bff-af59-ca05bdd69107", "name": "Charles Fambrough", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "006307bc-af41-4da1-aa11-b35a9c6f0316", "name": "Curtis Fuller", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "80d049f2-8d05-47e1-ac46-19962a7eb4fd", "name": "Donald Harrison", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "59ae7a1a-f454-435b-8a5a-e327e692bb5a", "name": "Freddie Hubbard", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "092bfde1-4d87-4485-8a16-21119b1e504f", "name": "Johnny O’Neal", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "caebd13b-c755-4e1c-9d09-27247096f431", "name": "Billy Pierce", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": [], "target-credit": "", "artist": {"id": "115474d3-9d44-4c96-b5d0-00891187c6e8", "name": "Cedar Walton", "type": "Person"}},
+    {"type": "member of band", "target-type": "artist", "direction": "backward", "begin": null, "end": null, "ended": false, "attributes": ["double bass"], "target-credit": "", "artist": {"id": "ca0e5f9d-838a-4685-9b82-e30e35ff4bf1", "name": "Reggie Workman", "type": "Person"}}
+  ]
+}
