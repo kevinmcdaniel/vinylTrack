@@ -3,7 +3,7 @@ import { NotFoundError, ValidationError } from '../common/errorHandler.js';
 import { parseMusicbrainzId } from '../common/fields.js';
 import { routeParam } from '../common/utils.js';
 import { prisma } from '../database.js';
-import { getReleaseService, searchReleasesService } from '../service/lookup.js';
+import { getGroupMembersService, getReleaseService, searchReleasesService } from '../service/lookup.js';
 
 // validateQuery has already refused unknown, repeated and nested params.
 const text = (req: Request, name: string) => {
@@ -39,6 +39,18 @@ export const getMusicbrainzRelease = async (req: Request, res: Response, next: N
     const record = await getReleaseService(id);
     if (!record) throw new NotFoundError(`MusicBrainz release ${id} not found.`);
     res.json({ message: 'MusicBrainz release', data: record, status: 200 });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// A group's members for its confirm screen (#170).
+export const getMusicbrainzArtist = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseMusicbrainzId(routeParam(req.params.id), 'id')!;
+    const record = await getGroupMembersService(id);
+    if (!record) throw new NotFoundError(`MusicBrainz artist ${id} not found.`);
+    res.json({ message: 'MusicBrainz artist', data: record, status: 200 });
   } catch (error) {
     next(error);
   }

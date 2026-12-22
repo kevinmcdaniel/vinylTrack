@@ -1,11 +1,12 @@
-// lookup.ts - MusicBrainz releases as candidates and album fields (#16).
+// lookup.ts - MusicBrainz releases as candidates and album fields (#16), and a
+// group's members (#170).
 //
 // The lookup only reads: it suggests values, and the user's confirmed choice
 // goes through the ordinary album routes. Label and artists come back with the
 // row of ours they match by name (ignoring case, compared in JS), or `null`
 // when the confirm screen would have to offer to add one.
 import { prisma } from '../database.js';
-import { MAX_TRACKS } from '../common/fields.js';
+import { MAX_MEMBERS, MAX_TRACKS } from '../common/fields.js';
 import { luceneQuery, musicbrainz } from '../common/musicbrainz.js';
 import { UpstreamError } from '../common/errorHandler.js';
 
@@ -21,6 +22,11 @@ export type MbRelation = {
   type: string;
   'target-type'?: string;
   attributes?: string[];
+  // Only read for a group's members (#170): `backward` = the other artist is
+  // in this one. Dates are a year, a month or a day.
+  direction?: string;
+  begin?: string | null;
+  end?: string | null;
   'target-credit'?: string;
   artist?: { id: string; name: string; type?: string | null };
   work?: { title: string; relations?: MbRelation[] };
@@ -50,11 +56,17 @@ export type MbRelease = {
   relations?: MbRelation[];
 };
 
+export type MbArtist = { id: string; name: string; relations?: MbRelation[] };
+
 type Row = { id: string; name: string };
 type ArtistRow = Row & { musicbrainzId?: string | null; kind?: string };
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 const blankToNull = (value: string | null | undefined) => value?.trim() || null;
+const yearOf = (date: string | null | undefined) => {
+  const year = Number.parseInt(date ?? '', 10);
+  return Number.isInteger(year) && year > 0 ? year : null;
+};
 // MusicBrainz writes `[none]` for a release with no catalog number.
 const catalogNumberOf = (value: string | null | undefined) => (value && value !== '[none]' ? value : null);
 
@@ -197,12 +209,11 @@ const matchPerson = (person: { musicbrainzId: string; names: string[] }, artists
 export const toReleaseFields = (release: MbRelease, labels: Row[], artists: ArtistRow[], personnelSkipped = false) => {
   const { people, credits } = personnelSkipped ? { people: [], credits: [] } : creditsOf(release);
   const [firstLabel] = labelsOf(release);
-  const year = Number.parseInt(release.date ?? '', 10);
   return {
     musicbrainzReleaseId: release.id,
     title: release.title,
     artistCredit: creditLine(release['artist-credit']),
-    year: Number.isInteger(year) && year > 0 ? year : null,
+    year: yearOf(release.date),
     format: albumFormat(release.media ?? []),
     genre: topGenre(release),
     barcode: blankToNull(release.barcode),
@@ -269,6 +280,16 @@ const readRelease = async (musicbrainzReleaseId: string) => {
   }
 };
 
+// Prisma's insensitive `equals` is ILIKE, where `_` and `%` are wildcards: a
+// prefilter only, and the mapping decides the match exactly.
+const insensitive = (names: string[]) => names.map((name) => ({ name: { equals: name, mode: 'insensitive' as const } }));
+
+const artistsLike = (names: string[], musicbrainzIds: string[]) =>
+  prisma.artist.findMany({
+    where: { OR: [...insensitive(names), { musicbrainzId: { in: musicbrainzIds } }] },
+    select: { id: true, name: true, musicbrainzId: true, kind: true },
+  });
+
 // `null` when MusicBrainz has no such release.
 export const getReleaseService = async (musicbrainzReleaseId: string) => {
   const { release, personnelSkipped } = await readRelease(musicbrainzReleaseId);
@@ -278,17 +299,50 @@ export const getReleaseService = async (musicbrainzReleaseId: string) => {
   const { people } = creditsOf(release);
   const artistNames = [...(release['artist-credit'] ?? []).flatMap((c) => [c.name, c.artist.name]), ...people.map((p) => p.name)];
   const musicbrainzIds = people.map((p) => p.musicbrainzId);
-  // Prisma's insensitive `equals` is ILIKE, where `_` and `%` are wildcards: a
-  // prefilter only, and toReleaseFields decides the match exactly.
-  const insensitive = (names: string[]) => names.map((name) => ({ name: { equals: name, mode: 'insensitive' as const } }));
   const [labels, artists] = await Promise.all([
     labelNames.length ? prisma.label.findMany({ where: { OR: insensitive(labelNames) }, select: { id: true, name: true } }) : [],
-    artistNames.length
-      ? prisma.artist.findMany({
-        where: { OR: [...insensitive(artistNames), { musicbrainzId: { in: musicbrainzIds } }] },
-        select: { id: true, name: true, musicbrainzId: true, kind: true },
-      })
-      : [],
+    artistNames.length ? artistsLike(artistNames, musicbrainzIds) : [],
   ]);
   return toReleaseFields(release, labels, artists, personnelSkipped);
+};
+
+// Who is in a group (#170), one per stint, dated ones first. `eponymous` (the
+// band is named after them) is about the name, not what they play. An end
+// before its begin is dropped: the artist write would refuse the whole list.
+export const toGroupMembers = (artist: MbArtist, artists: ArtistRow[]) => {
+  const stints = (artist.relations ?? [])
+    .filter((r) => r.type === 'member of band' && r['target-type'] === 'artist' && r.direction === 'backward' && r.artist)
+    .map((r) => {
+      const { id, name, type } = r.artist!;
+      const beginYear = yearOf(r.begin);
+      const endYear = yearOf(r.end);
+      return {
+        musicbrainzId: id,
+        name,
+        kind: kindOf(type),
+        beginYear,
+        endYear: beginYear !== null && endYear !== null && endYear < beginYear ? null : endYear,
+        detail: (r.attributes ?? []).filter((a) => a !== 'eponymous').join(', ') || null,
+        match: matchPerson({ musicbrainzId: id, names: [name] }, artists),
+      };
+    })
+    .sort((a, b) => (a.beginYear ?? 10_000) - (b.beginYear ?? 10_000))
+    .slice(0, MAX_MEMBERS);
+  // Two different people with the name of one artist of ours: it can't be both,
+  // and nothing here says which, so it is offered for neither.
+  const claimed = (matchId: string) => new Set(stints.filter((s) => s.match?.id === matchId).map((s) => s.musicbrainzId)).size;
+  return {
+    musicbrainzId: artist.id,
+    name: artist.name,
+    members: stints.map((s) => (s.match?.by === 'name' && claimed(s.match.id) > 1 ? { ...s, match: null } : s)),
+  };
+};
+
+// `null` when MusicBrainz has no such artist.
+export const getGroupMembersService = async (musicbrainzId: string) => {
+  const artist = (await musicbrainz().get(`artist/${musicbrainzId}`, { inc: 'artist-rels' })) as MbArtist | null;
+  if (!artist) return null;
+  const { members } = toGroupMembers(artist, []);
+  const artists = members.length ? await artistsLike(members.map((m) => m.name), members.map((m) => m.musicbrainzId)) : [];
+  return toGroupMembers(artist, artists);
 };
