@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 const MESSAGES = {
   busy: 'MusicBrainz is busy right now, so nothing was saved. Try again in a moment.',
   nothing: 'MusicBrainz sent no members this time, so nothing was changed.',
-  invalid: 'The members couldn’t be saved. Untick the matches and try again, or add them by hand.',
+  invalid: 'The members couldn’t be saved, so nothing was changed. You can add them by hand on the Edit page.',
   forbidden: 'You can’t change this artist.',
   'not-found': 'MusicBrainz no longer has this artist, so nothing was changed.',
 };

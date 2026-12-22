@@ -51,17 +51,17 @@ describe('importMembers (#170)', () => {
     expect(apiPost).not.toHaveBeenCalled();
   });
 
-  it('gives a ticked name match its id first, so the group’s write links it', async () => {
+  it('saves the group, then gives a ticked name match its id, which links the waiting rows', async () => {
     backend([lee, { ...lee, beginYear: 1964, endYear: 1965 }, wayne]);
     await expect(submit(['mb-lm', 'mb-ws', 'mb-forged'])).rejects.toThrow('REDIRECT /artist/ar-g');
-    expect(apiPatch.mock.calls.map(([path]) => path)).toEqual(['/artist/ar-lm', '/artist/ar-g']);
-    expect(apiPatch.mock.calls[0]![1]).toEqual({ musicbrainzId: 'mb-lm', kind: 'person' });
+    expect(apiPatch.mock.calls.map(([path]) => path)).toEqual(['/artist/ar-g', '/artist/ar-lm']);
+    expect(apiPatch.mock.calls[1]![1]).toEqual({ musicbrainzId: 'mb-lm', kind: 'person' });
   });
 
   it('leaves a kind someone set alone', async () => {
     backend([{ ...lee, match: byName({ kind: 'group' }) }]);
     await expect(submit(['mb-lm'])).rejects.toThrow('REDIRECT /artist/ar-g');
-    expect(apiPatch.mock.calls[0]![1]).toEqual({ musicbrainzId: 'mb-lm' });
+    expect(apiPatch.mock.calls[1]![1]).toEqual({ musicbrainzId: 'mb-lm' });
   });
 
   it('marks an artist with no kind a group, now that it has members', async () => {
@@ -70,13 +70,13 @@ describe('importMembers (#170)', () => {
     expect(apiPatch).toHaveBeenCalledWith('/artist/ar-g', { kind: 'group', members: [rows[1]] });
   });
 
-  // Someone else has that id by now (the write links them), or the artist is
-  // gone (the row stays a name): either way the import goes on.
-  it.each([409, 404])('carries on when a name match can’t take its id (%i)', async (status) => {
+  // Someone else has that id by now (the write linked them), the artist is gone
+  // (the row stays a name), or it can't take the kind: the members are saved.
+  it.each([409, 404, 406])('carries on when a name match can’t take its id (%i)', async (status) => {
     backend([lee]);
-    apiPatch.mockRejectedValueOnce(refused(status));
+    apiPatch.mockResolvedValueOnce({}).mockRejectedValueOnce(refused(status));
     await expect(submit(['mb-lm'])).rejects.toThrow(/^REDIRECT \/artist\/ar-g$/);
-    expect(apiPatch).toHaveBeenLastCalledWith('/artist/ar-g', { members: [rows[0]] });
+    expect(apiPatch).toHaveBeenNthCalledWith(1, '/artist/ar-g', { members: [rows[0]] });
     expect(console.warn).toHaveBeenCalled();
   });
 
@@ -93,6 +93,13 @@ describe('importMembers (#170)', () => {
     await expect(submit(['mb-lm'])).rejects.toThrow('REDIRECT /artist/ar-g/lookup?error=busy');
     expect(apiPatch).not.toHaveBeenCalled();
     expect(console.warn).toHaveBeenCalled();
+  });
+
+  it('touches no other artist when the group’s write is refused', async () => {
+    backend([lee]);
+    apiPatch.mockRejectedValueOnce(refused(406));
+    await expect(submit(['mb-lm'])).rejects.toThrow('REDIRECT /artist/ar-g/lookup?error=invalid');
+    expect(apiPatch.mock.calls.map(([path]) => path)).toEqual(['/artist/ar-g']);
   });
 
   it('goes back with the code when the write is refused, or the group is gone', async () => {

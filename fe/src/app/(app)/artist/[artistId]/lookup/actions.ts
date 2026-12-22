@@ -10,9 +10,10 @@ import type { ArtistDetail, LookupGroup } from '@/lib/types';
 const enc = encodeURIComponent;
 
 // A name match the user left ticked gets its MusicBrainz id, and its kind only
-// while ours is unknown; the group's write then links it by that id. A 409
-// (someone else has the id by now, so they get linked) or a 404 (the artist is
-// gone, so the row stays a name) doesn't stop the import.
+// while ours is unknown; the BE then links the member rows waiting for that id.
+// Runs after the group's write, so a refused import touches no other artist.
+// An expected refusal here (someone else has the id by now, the artist is gone,
+// it can't take the kind) leaves the saved members as they are.
 async function adopt(members: LookupGroup['members'], samePerson: Set<string>) {
   const people = new Map(members.map((m) => [m.musicbrainzId, m]));
   for (const { musicbrainzId, kind, match } of people.values()) {
@@ -22,9 +23,7 @@ async function adopt(members: LookupGroup['members'], samePerson: Set<string>) {
         musicbrainzId, ...(match.kind === 'unknown' && kind !== 'unknown' ? { kind } : {}),
       });
     } catch (error) {
-      const code = actionErrorCode(error);
-      if (code !== 'in-use' && code !== 'not-found') throw error;
-      console.warn('[member lookup] a name match did not take its MusicBrainz id:', code);
+      console.warn('[member lookup] a name match did not take its MusicBrainz id:', actionErrorCode(error));
     }
   }
 }
@@ -47,13 +46,13 @@ export async function importMembers(formData: FormData) {
       const { members } = await apiGet<LookupGroup>(`/lookup/musicbrainz/artist/${enc(artist.musicbrainzId)}`);
       if (!members.length) code = 'nothing';
       else {
-        await adopt(members, new Set(formData.getAll('samePerson').map(String)));
         await apiPatch(path, {
           ...(artist.kind === 'unknown' ? { kind: 'group' } : {}),
           members: members.map(({ musicbrainzId, name, beginYear, endYear, detail }) => ({
             memberId: null, memberName: name, memberMusicbrainzId: musicbrainzId, beginYear, endYear, detail, source: 'musicbrainz',
           })),
         });
+        await adopt(members, new Set(formData.getAll('samePerson').map(String)));
       }
     }
   } catch (error) {
