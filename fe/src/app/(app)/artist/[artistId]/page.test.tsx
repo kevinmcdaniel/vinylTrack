@@ -94,6 +94,16 @@ describe('/artist/[id] (#168)', () => {
     expect(out.match(/href="\/artist\/ar-[a-z]+"/g)).toHaveLength(1);
   });
 
+  it('links the member lookup only for a group MusicBrainz knows', async () => {
+    const link = 'href="/artist/ar-1/lookup"';
+    const mbid = '209ddf15-ee0a-41a1-a1f5-6f4c0409d2ee';
+    expect(await render({ ...artist, kind: 'group', musicbrainzId: mbid })).toContain(link);
+    // The album lookup adds a band without a kind, so not set counts.
+    expect(await render({ ...artist, kind: 'unknown', musicbrainzId: mbid })).toContain(link);
+    expect(await render({ ...artist, kind: 'person', musicbrainzId: mbid })).not.toContain(link);
+    expect(await render({ ...artist, kind: 'group', musicbrainzId: null })).not.toContain(link);
+  });
+
   it('links its edit page', async () => {
     expect(await render(artist)).toContain('href="/artist/ar-1/edit"');
   });

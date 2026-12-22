@@ -258,3 +258,10 @@ export type LookupPerson = {
   /** `kind` is our artist's own, so adopting a match never overwrites it. */
   match: { id: string; name: string; kind: 'person' | 'group' | 'unknown'; by: 'musicbrainz' | 'name' } | null;
 };
+
+/** GET /api/lookup/musicbrainz/artist/:id (#170): a group's members, one per stint, dated ones first. */
+export type LookupGroup = {
+  musicbrainzId: string;
+  name: string;
+  members: (LookupPerson & { beginYear: number | null; endYear: number | null; detail: string | null })[];
+};
