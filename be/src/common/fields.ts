@@ -187,6 +187,62 @@ export const parseCredits = (value: unknown, field = 'credits'): CreditInput[] |
   });
 };
 
+// One stint in a group as an artist write carries it (#170). Whether memberId
+// exists is checked where the artist is written.
+export type MemberInput = {
+  memberId: string | null; memberName: string; memberMusicbrainzId: string | null;
+  beginYear: number | null; endYear: number | null; detail: string | null; source: (typeof CREDIT_SOURCES)[number];
+};
+const MEMBER_FIELDS = ['memberId', 'memberName', 'memberMusicbrainzId', 'beginYear', 'endYear', 'detail', 'source'] as const;
+export const MAX_MEMBERS = 500;
+
+// A group's members (#170), always the whole list: undefined leaves them
+// alone, null or [] clears them. Each refusal names the member.
+export const parseMembers = (value: unknown, field = 'members'): MemberInput[] | undefined => {
+  if (value === undefined) return undefined;
+  if (value === null) return [];
+  if (!Array.isArray(value)) throw new ValidationError(`${field} must be a list of members.`);
+  if (value.length > MAX_MEMBERS) throw new ValidationError(`${field}: at most ${MAX_MEMBERS} members.`);
+  return value.map((member: unknown, i) => {
+    const at = `${field}[${i}]`;
+    if (typeof member !== 'object' || member === null || Array.isArray(member)) throw new ValidationError(`${at} must be an object.`);
+    assertOnlyFields(member, MEMBER_FIELDS, (m) => new ValidationError(`${at}: ${m}`));
+    const sent = member as Record<string, unknown>;
+    const text = (name: string) => {
+      const v = sent[name];
+      if (isUnset(v)) return null;
+      if (typeof v !== 'string') throw new ValidationError(`${at}.${name} must be text.`);
+      return v.trim() || null;
+    };
+    const year = (name: string) => {
+      const v = sent[name];
+      if (isUnset(v)) return null;
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 9999) {
+        throw new ValidationError(`${at}.${name} must be a whole number between 1 and 9999.`);
+      }
+      return v;
+    };
+    const memberName = text('memberName');
+    if (!memberName) throw new ValidationError(`${at}.memberName is required.`);
+    const beginYear = year('beginYear');
+    const endYear = year('endYear');
+    if (beginYear !== null && endYear !== null && endYear < beginYear) throw new ValidationError(`${at}.endYear is before beginYear.`);
+    const { source } = sent;
+    if (!isUnset(source) && !(CREDIT_SOURCES as readonly unknown[]).includes(source)) {
+      throw new ValidationError(`${at}.source must be one of ${CREDIT_SOURCES.join(', ')}.`);
+    }
+    return {
+      memberId: text('memberId'),
+      memberName,
+      memberMusicbrainzId: parseMusicbrainzId(sent.memberMusicbrainzId, `${at}.memberMusicbrainzId`) ?? null,
+      beginYear,
+      endYear,
+      detail: text('detail'),
+      source: (isUnset(source) ? 'manual' : source) as MemberInput['source'],
+    };
+  });
+};
+
 export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ValidationError(`${field} must be an object.`);
   assertOnlyFields(value, ALBUM_FIELDS, (m) => new ValidationError(`${field}: ${m}`));

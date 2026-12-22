@@ -150,8 +150,21 @@ export type ArtistDetail = Artist & {
     album: { id: string; title: string; format: string | null; year: number | null; collection: CollectionRef };
     roles: { role: CreditRole; detail: string | null; tracks: string[] }[];
   }[];
-  /** Groups they're in: always [] until #170. */
-  memberOf: { id: string; name: string }[];
+  /** Who is in this group (#170), one per stint, in the order written. */
+  members: GroupMember[];
+  /** Groups they're in (#170), one per stint, earliest first. */
+  memberOf: { artist: { id: string; name: string }; beginYear: number | null; endYear: number | null; detail: string | null }[];
+};
+
+/** One stint in a group (#170); `artist` is null when the member isn't one of ours. */
+export type GroupMember = {
+  artist: { id: string; name: string } | null;
+  memberName: string;
+  memberMusicbrainzId: string | null;
+  beginYear: number | null;
+  endYear: number | null;
+  detail: string | null;
+  source: 'musicbrainz' | 'discogs' | 'manual';
 };
 
 /** One owned album a want matched (#8, #13): the record itself, another pressing, or one by a wanted artist. */

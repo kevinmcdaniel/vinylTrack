@@ -104,9 +104,3 @@ export function trackErrorMessages(line: string | string[] | undefined): Record<
     'tracks-too-many': `An album can have at most ${MAX_TRACKS} tracks.`,
   };
 }
-
-/** The same track text, ignoring line endings, blank lines and spacing at line ends. */
-export function sameTrackText(a: string, b: string): boolean {
-  const lines = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n');
-  return lines(a) === lines(b);
-}

@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { ROLE_LABELS } from '@/lib/credits';
+import { yearsText } from '@/lib/members';
+import ArtistName from '@/ui/ArtistName';
 import EmptyState from '@/ui/EmptyState';
 import type { ArtistDetail, CollectionRef } from '@/lib/types';
 
@@ -42,10 +44,23 @@ const Heading = ({ children }: { children: React.ReactNode }) => (
   <h2 className="text-xs font-semibold uppercase tracking-wide opacity-55">{children}</h2>
 );
 
+/** One stint in a group (#170), the same from either side: who, then `1958–1961 · trumpet`. */
+const Stint = ({ artist, name, beginYear, endYear, detail }: {
+  artist: { id: string; name: string } | null; name?: string; beginYear: number | null; endYear: number | null; detail: string | null;
+}) => {
+  const meta = [yearsText(beginYear, endYear), detail].filter(Boolean).join(' · ');
+  return (
+    <li>
+      {artist ? <ArtistName artist={artist} /> : name}
+      {meta && <span className="text-text-muted"> {meta}</span>}
+    </li>
+  );
+};
+
 /**
  * An artist (#168): what they led (albums credited to them), what they're
- * credited on and as what, and the groups they're in (#170). Every list is
- * already limited to the caller's collections.
+ * credited on and as what, who is in it if it's a group, and the groups they're
+ * in (#170). The albums are already limited to the caller's collections.
  */
 export default async function ArtistPage({ params }: { params: Promise<{ artistId: string }> }) {
   const { artistId } = await params;
@@ -58,12 +73,16 @@ export default async function ArtistPage({ params }: { params: Promise<{ artistI
     throw error;
   }
   const appearances = artist.appearances ?? [];
+  const members = artist.members ?? [];
   const memberOf = artist.memberOf ?? [];
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-2xl font-semibold leading-tight">{artist.name}</h1>
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="text-2xl font-semibold leading-tight">{artist.name}</h1>
+          <Link href={`/artist/${encodeURIComponent(artist.id)}/edit`} className="text-sm text-primary underline">Edit</Link>
+        </div>
         {artist.notes && <p className="mt-2 text-sm opacity-80">{artist.notes}</p>}
       </div>
 
@@ -93,13 +112,20 @@ export default async function ArtistPage({ params }: { params: Promise<{ artistI
         </section>
       )}
 
+      {members.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <Heading>Members</Heading>
+          <ul className="flex flex-col gap-1 text-sm">
+            {members.map((m, i) => <Stint key={i} {...m} name={m.memberName} />)}
+          </ul>
+        </section>
+      )}
+
       {memberOf.length > 0 && (
         <section className="flex flex-col gap-2">
           <Heading>Member of</Heading>
           <ul className="flex flex-col gap-1 text-sm">
-            {memberOf.map((group) => (
-              <li key={group.id}><Link href={`/artist/${group.id}`} className="underline">{group.name}</Link></li>
-            ))}
+            {memberOf.map((m, i) => <Stint key={i} {...m} />)}
           </ul>
         </section>
       )}

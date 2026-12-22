@@ -14,3 +14,9 @@ export const priceOf = (formData: FormData, name = 'price') => {
   const n = Number(field(formData, name));
   return field(formData, name) && Number.isFinite(n) && n >= 0 ? n : null;
 };
+
+/** The same text box contents (tracks, credits, members), ignoring line endings, blank lines and spacing at line ends. */
+export function sameText(a: string, b: string): boolean {
+  const lines = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n');
+  return lines(a) === lines(b);
+}

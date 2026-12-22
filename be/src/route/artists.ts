@@ -9,7 +9,7 @@ artistRoute.use(requireActiveUser);
 
 artistRoute.get('/', validateQuery(), listArtists);
 artistRoute.get('/:id', getArtist);
-const artistFields = { name: 'text', sortName: 'text?', notes: 'text?', musicbrainzId: 'parsed', kind: 'parsed' } as const;
+const artistFields = { name: 'text', sortName: 'text?', notes: 'text?', musicbrainzId: 'parsed', kind: 'parsed', members: 'parsed' } as const;
 artistRoute.post('/', validateBody(artistFields), createArtist);
 artistRoute.patch('/:id', validateBody(artistFields), updateArtist);
 artistRoute.delete('/:id', requireAdmin, deleteArtist);

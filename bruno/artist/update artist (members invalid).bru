@@ -1,0 +1,32 @@
+meta {
+  name: update artist (members invalid)
+  type: http
+  seq: 13
+}
+
+patch {
+  url: {{baseUrl}}/api/artist/{{artistId}}
+  body: json
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+body:json {
+  {
+    "members": [{ "memberName": "_BRUNO_ Member", "beginYear": 1961, "endYear": 1958 }]
+  }
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}
+
+tests {
+  test("names the member and the field", function() {
+    expect(res.body.message).to.include("members[0].endYear");
+  });
+}

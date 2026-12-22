@@ -24,6 +24,7 @@ const artist = {
       { role: 'engineer', detail: 'mixing', tracks: ['B1', 'B2'] },
     ],
   }],
+  members: [],
   memberOf: [],
 };
 
@@ -68,9 +69,32 @@ describe('/artist/[id] (#168)', () => {
     expect(out).not.toContain('Member of');
   });
 
-  it('lists groups they’re in when there are some (#170)', async () => {
-    const out = await render({ ...artist, memberOf: [{ id: 'ar-jm', name: 'The Jazz Messengers' }] });
+  it('lists groups they’re in, with the years and instrument (#170)', async () => {
+    const group = { id: 'ar-jm', name: 'The Jazz Messengers' };
+    const out = await render({ ...artist, memberOf: [
+      { artist: group, beginYear: 1958, endYear: 1961, detail: 'trumpet' },
+      { artist: group, beginYear: 1964, endYear: null, detail: null },
+    ] });
     expect(out).toContain('>Member of<');
     expect(out).toContain('href="/artist/ar-jm"');
+    expect(text(out)).toContain('The Jazz Messengers 1958–1961 · trumpet');
+    expect(text(out)).toContain('The Jazz Messengers 1964–');
+    expect(out).not.toContain('>Members<');
+  });
+
+  it('lists a group’s members, linking only those who are artists of ours', async () => {
+    const out = await render({ ...artist, kind: 'group', members: [
+      { artist: { id: 'ar-lm', name: 'Lee Morgan' }, memberName: 'Lee Morgan', memberMusicbrainzId: null, beginYear: 1958, endYear: 1961, detail: 'trumpet', source: 'manual' },
+      { artist: null, memberName: 'Jymie Merritt', memberMusicbrainzId: null, beginYear: null, endYear: null, detail: null, source: 'manual' },
+    ] });
+    expect(out).toContain('>Members<');
+    expect(out).toContain('href="/artist/ar-lm"');
+    expect(text(out)).toContain('Lee Morgan 1958–1961 · trumpet');
+    expect(out).toContain('Jymie Merritt');
+    expect(out.match(/href="\/artist\/ar-[a-z]+"/g)).toHaveLength(1);
+  });
+
+  it('links its edit page', async () => {
+    expect(await render(artist)).toContain('href="/artist/ar-1/edit"');
   });
 });
