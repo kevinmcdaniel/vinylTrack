@@ -306,14 +306,18 @@ export const getReleaseService = async (musicbrainzReleaseId: string) => {
   return toReleaseFields(release, labels, artists, personnelSkipped);
 };
 
+// A group's own members (#170); `forward` would be a band it is in.
+const memberRelations = (artist: MbArtist) =>
+  (artist.relations ?? []).flatMap((r) =>
+    r.type === 'member of band' && r['target-type'] === 'artist' && r.direction === 'backward' && r.artist ? [{ ...r, artist: r.artist }] : []);
+
 // Who is in a group (#170), one per stint, dated ones first. `eponymous` (the
 // band is named after them) is about the name, not what they play. An end
 // before its begin is dropped: the artist write would refuse the whole list.
 export const toGroupMembers = (artist: MbArtist, artists: ArtistRow[]) => {
-  const stints = (artist.relations ?? [])
-    .filter((r) => r.type === 'member of band' && r['target-type'] === 'artist' && r.direction === 'backward' && r.artist)
+  const stints = memberRelations(artist)
     .map((r) => {
-      const { id, name, type } = r.artist!;
+      const { id, name, type } = r.artist;
       const beginYear = yearOf(r.begin);
       const endYear = yearOf(r.end);
       return {
@@ -342,7 +346,7 @@ export const toGroupMembers = (artist: MbArtist, artists: ArtistRow[]) => {
 export const getGroupMembersService = async (musicbrainzId: string) => {
   const artist = (await musicbrainz().get(`artist/${musicbrainzId}`, { inc: 'artist-rels' })) as MbArtist | null;
   if (!artist) return null;
-  const { members } = toGroupMembers(artist, []);
-  const artists = members.length ? await artistsLike(members.map((m) => m.name), members.map((m) => m.musicbrainzId)) : [];
+  const people = memberRelations(artist).map((r) => r.artist);
+  const artists = people.length ? await artistsLike(people.map((p) => p.name), people.map((p) => p.id)) : [];
   return toGroupMembers(artist, artists);
 };
