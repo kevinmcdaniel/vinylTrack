@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ConfigError, getConfig, loadConfig, type Env } from './config';
+import { ConfigError, getConfig, devOrigins, loadConfig, type Env } from './config';
 
 // Pure tests: env and file reads are injected (#65, #73).
 const files = (map: Record<string, string>) => (p: string) => {
@@ -89,6 +89,18 @@ describe('loadConfig', () => {
     const config = loadConfig({ ...base, AUTOMATION_KEY: 'auto', TURNSTILE_TEST_SITE_KEY: TEST_SITE_KEY }, noFiles);
     expect(config.automation).toEqual({ key: 'auto', testSiteKey: TEST_SITE_KEY });
     expect(problemsOf(() => loadConfig({ ...base, AUTOMATION_KEY: 'auto' }, noFiles))).toEqual([expect.stringContaining('together')]);
+  });
+
+  // #181: compose fills PUBLIC_HOSTNAME from FE_BIND, and no phone can open 0.0.0.0.
+  it('refuses 0.0.0.0 as the hostname, saying what to set instead', () => {
+    expect(problemsOf(() => loadConfig({ ...base, PUBLIC_HOSTNAME: '0.0.0.0', AUTH_URL: 'http://0.0.0.0:5201' }, noFiles)))
+      .toEqual([expect.stringMatching(/FE_BIND.*LAN IP/)]);
+  });
+
+  it('lets the dev server answer PUBLIC_HOSTNAME only when it is not localhost', () => {
+    expect(devOrigins({ PUBLIC_HOSTNAME: '192.168.1.20' })).toEqual(['192.168.1.20']);
+    expect(devOrigins({ PUBLIC_HOSTNAME: 'localhost' })).toEqual([]);
+    expect(devOrigins({})).toEqual([]);
   });
 
   it('leaves AUTH_URL optional outside production, but on PUBLIC_HOSTNAME when set', () => {
