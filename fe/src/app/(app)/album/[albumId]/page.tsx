@@ -6,6 +6,7 @@ import CopyRow from '@/ui/CopyRow';
 import EmptyState from '@/ui/EmptyState';
 import type { AlbumDetail } from '@/lib/types';
 import Personnel from '@/ui/Personnel';
+import { card, eyebrow, metaLine, primaryLink, secondaryLink } from '@/ui/styles';
 import TrackList from '@/ui/TrackList';
 
 export const dynamic = 'force-dynamic';
@@ -52,42 +53,42 @@ export default async function AlbumPage({ params, searchParams }: Props) {
           Updated from MusicBrainz.
         </p>
       )}
-      <div>
+      <Link href={`/collection/${album.collectionId}`} className="-mb-2 self-start text-sm text-primary underline">
+        ← {album.collection.name}
+      </Link>
+      <article className={`${card} p-4`}>
         <div className="flex items-baseline justify-between gap-3">
-          <Link href={`/collection/${album.collectionId}`} className="text-sm underline opacity-70">
-            ← {album.collection.name}
-          </Link>
-          <Link href={`/album/${encodeURIComponent(album.id)}/edit`} className="text-sm text-primary underline">Edit</Link>
+          <h1 className="min-w-0 font-display text-[22px] font-bold leading-tight text-text">{album.title}</h1>
+          <Link href={`/album/${encodeURIComponent(album.id)}/edit`} className="shrink-0 text-sm text-primary underline">Edit</Link>
         </div>
-        <h1 className="mt-2 text-2xl font-semibold leading-tight">{album.title}</h1>
         {album.artists.length > 0 && (
           <p className="mt-1 text-sm">
             {album.artists.map((artist, i) => (
               <span key={artist.id}>
                 {i > 0 && ', '}
-                <Link href={`/artist/${artist.id}`} className="underline">
+                <Link href={`/artist/${artist.id}`} className="text-primary underline">
                   {artist.name}
                 </Link>
               </span>
             ))}
           </p>
         )}
-        {meta && <p className="mt-1 text-xs uppercase tracking-wide opacity-55">{meta}</p>}
-        {labelLine && <p data-label-line="" className="mt-1 text-xs opacity-55">{labelLine}</p>}
-        {album.notes && <p className="mt-2 text-sm opacity-80">{album.notes}</p>}
-      </div>
+        {meta && <p className={`mt-2 ${metaLine}`}>{meta}</p>}
+        {labelLine && <p data-label-line="" className={`mt-1 ${metaLine}`}>{labelLine}</p>}
+        {album.notes && <p className="mt-3 border-t border-border pt-3 text-sm text-text-secondary">{album.notes}</p>}
+      </article>
 
       <section className="flex flex-col gap-2">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-xs font-semibold uppercase tracking-wide opacity-55">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <h2 className={eyebrow}>
             {album.copies.length} {album.copies.length === 1 ? 'copy' : 'copies'}
             {physical ? '' : ' · stored digitally'}
           </h2>
-          <span className="flex gap-3">
-            <Link href={`/album/${encodeURIComponent(album.id)}/copy/new`} className="text-sm text-primary underline">Add copy</Link>
+          <span className="flex gap-2">
+            <Link href={`/album/${encodeURIComponent(album.id)}/copy/new`} className={primaryLink}>Add copy</Link>
             <Link
               href={`/wants/new?collectionId=${encodeURIComponent(album.collectionId)}&albumId=${encodeURIComponent(album.id)}`}
-              className="text-sm text-primary underline"
+              className={secondaryLink}
             >
               Add to want list
             </Link>

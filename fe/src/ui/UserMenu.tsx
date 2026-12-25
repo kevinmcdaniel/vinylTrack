@@ -48,7 +48,7 @@ export default async function UserMenu() {
 
   return (
     <nav className="flex items-center gap-3 whitespace-nowrap text-xs">
-      <Link href="/wants" className="underline">Want list</Link>
+      <Link href="/wants" className="font-medium text-primary underline">Want list</Link>
       <MenuDisclosure
         label="Account menu"
         summary={<><span className="max-w-[10rem] truncate">{user.name ?? user.email}</span>{admin && <Badge count={pending} />}</>}

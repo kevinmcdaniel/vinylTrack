@@ -8,6 +8,7 @@ import AlbumCard from '@/ui/AlbumCard';
 import CollectionSwitcher from '@/ui/CollectionSwitcher';
 import EmptyState from '@/ui/EmptyState';
 import FilterBar from '@/ui/FilterBar';
+import { eyebrow, primaryLink } from '@/ui/styles';
 import type { Album, Collection } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -59,12 +60,12 @@ export default async function CollectionPage({ params, searchParams }: Props) {
         }}
       />
 
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-xs uppercase tracking-wide opacity-55">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className={eyebrow}>
           {albums.length} {albums.length === 1 ? 'release' : 'releases'}
         </p>
-        <div className="flex gap-3">
-          <Link href={`/collection/${encodeURIComponent(collectionId)}/copy/new`} className="text-sm text-primary underline">Add copy</Link>
+        <div className="flex items-center gap-3">
+          <Link href={`/collection/${encodeURIComponent(collectionId)}/copy/new`} className={primaryLink}>Add copy</Link>
           <Link href={`/collection/${encodeURIComponent(collectionId)}/locations`} className="text-sm text-primary underline">Locations</Link>
           {canManage && (
             <Link href={`/collection/${encodeURIComponent(collectionId)}/settings`} className="text-sm text-primary underline">Settings</Link>

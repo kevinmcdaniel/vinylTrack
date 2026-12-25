@@ -4,7 +4,7 @@ import Link from 'next/link';
 export default function ArtistName({ artist, creditedAs = null }: { artist: { id: string; name: string }; creditedAs?: string | null }) {
   return (
     <>
-      <Link href={`/artist/${encodeURIComponent(artist.id)}`} className="underline">{artist.name}</Link>
+      <Link href={`/artist/${encodeURIComponent(artist.id)}`} className="text-primary underline">{artist.name}</Link>
       {creditedAs && creditedAs !== artist.name && <span className="text-text-muted"> (as {creditedAs})</span>}
     </>
   );

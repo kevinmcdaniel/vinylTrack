@@ -14,15 +14,7 @@ import path from 'path';
  * is left on it, so the list only shrinks. #18 closes when it is empty.
  */
 const LEGACY = [
-  'app/(app)/artist/[artistId]/page.tsx',
-  'app/(app)/layout.tsx',
-  'app/(app)/loading.tsx',
   'app/docs/layout.tsx',
-  'ui/AlbumCard.tsx',
-  'ui/CollectionSwitcher.tsx',
-  'ui/CopyRow.tsx',
-  'ui/EmptyState.tsx',
-  'ui/FilterBar.tsx',
   'ui/NewCollectionForm.tsx',
   'ui/PendingView.tsx',
   'ui/RequestsList.tsx',

@@ -43,6 +43,15 @@ describe('/album/[id]', () => {
     expect(out).toContain('href="/album/a-1/edit"');
   });
 
+  // The album's own data is one card, apart from its copies (#18).
+  it('puts the title and Edit in the album card, and the copies outside it', async () => {
+    const out = renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve({}) }));
+    const card = out.match(/<article[^>]*bg-surface[^>]*>[\s\S]*?<\/article>/)?.[0] ?? '';
+    expect(card).toContain('Kind of Blue');
+    expect(card).toContain('href="/album/a-1/edit"');
+    expect(card).not.toContain('href="/copy/cp-1/edit"');
+  });
+
   it('links to adding a copy, and to editing each one', async () => {
     const out = renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve({}) }));
     expect(out).toContain('href="/album/a-1/copy/new"');

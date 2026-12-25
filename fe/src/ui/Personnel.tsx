@@ -1,6 +1,7 @@
 import { personnel, ROLE_LABELS, type PersonnelLine } from '@/lib/credits';
 import type { Credit, Track } from '@/lib/types';
 import ArtistName from './ArtistName';
+import { card, eyebrow } from './styles';
 
 const Line = ({ line }: { line: PersonnelLine }) => (
   <>
@@ -20,8 +21,8 @@ export default function Personnel({ credits, tracks }: { credits: Credit[]; trac
   if (!lineup.length && !differs.length && !others.length) return null;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-xs font-semibold uppercase tracking-wide opacity-55">Personnel</h2>
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+      <h2 className={eyebrow}>Personnel</h2>
+      <div className={`${card} flex flex-col gap-3 px-3 py-2 text-sm`}>
         {lineup.length > 0 && (
           <ul className="flex flex-col gap-0.5">
             {lineup.map((line) => <li key={line.artist.id}><Line line={line} /></li>)}
@@ -46,7 +47,7 @@ export default function Personnel({ credits, tracks }: { credits: Credit[]; trac
           </ul>
         )}
         {others.length > 0 && (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
             {others.map((o, i) => (
               <div key={i} className="contents">
                 <dt className="text-text-muted">{ROLE_LABELS[o.role]}</dt>
