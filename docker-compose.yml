@@ -130,10 +130,11 @@ services:
       PORT: "4000"
       BE_URL: http://vinyl.be
       BE_PORT_INT: "3000"
-      PUBLIC_HOSTNAME: localhost
+      PUBLIC_HOSTNAME: ${FE_BIND:-localhost}
       # The browser's origin. Without it Auth.js builds error redirects (an
       # expired magic link) from the container's own port 4000.
-      AUTH_URL: http://localhost:${FE_PORT_EXT:-5201}
+      # FE_BIND is the LAN IP a phone opens, when set (#181).
+      AUTH_URL: http://${FE_BIND:-localhost}:${FE_PORT_EXT:-5201}
       # Cloudflare's always-pass test site key: dev holds no real credentials (#73).
       TURNSTILE_SITE_KEY: 1x00000000000000000000AA
       AUTH_SECRET_FILE: /run/secrets/auth_secret
@@ -169,7 +170,7 @@ services:
     environment:
       APP_ENV: development
       PORT: "3000"
-      PUBLIC_HOSTNAME: localhost
+      PUBLIC_HOSTNAME: ${FE_BIND:-localhost}
       MAILER_MODE: log
       MAILER_FROM: vinyltrack@example.org
       # Links point at the dev FE, which may be on an overridden port.

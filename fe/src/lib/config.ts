@@ -120,6 +120,8 @@ export function loadConfig(env: Env, readFile: ReadFile): Config {
   }
 
   const publicHostname = required('PUBLIC_HOSTNAME');
+  // Dev compose fills it from FE_BIND (#181), and 0.0.0.0 is no address to open.
+  if (publicHostname === '0.0.0.0') problems.push("PUBLIC_HOSTNAME can't be 0.0.0.0; set FE_BIND to this machine's LAN IP instead");
 
   // Auth.js trusts the Host header (trustHost) unless AUTH_URL pins its origin.
   const authUrl = env.AUTH_URL;
@@ -189,6 +191,16 @@ export function loadConfig(env: Env, readFile: ReadFile): Config {
     devSignIn: !production,
     ...(automation ? { automation } : {}),
   };
+}
+
+/**
+ * Hosts besides localhost that may load the dev server's scripts, for
+ * next.config.ts (#181): the LAN address a phone opens. Apart from loadConfig
+ * because Next reads its config at build time too, where nothing else is set.
+ */
+export function devOrigins(env: Env = process.env): string[] {
+  const host = env.PUBLIC_HOSTNAME;
+  return host && host !== 'localhost' ? [host] : [];
 }
 
 // Called several times per request, so the result (and the secret-file reads

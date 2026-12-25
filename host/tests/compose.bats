@@ -32,9 +32,22 @@ check_file() {
 }
 
 @test "only the FE may opt out, through FE_BIND" {
-  run grep -c 'FE_BIND' "$ROOT_DIR/docker-compose.yml"
+  run grep -cE '^ +- .*FE_BIND' "$ROOT_DIR/docker-compose.yml"
   [ "$output" = "1" ]
   grep -q '\${FE_BIND:-127.0.0.1}:\${FE_PORT_EXT:-5201}:4000' "$ROOT_DIR/docker-compose.yml"
+}
+
+# One setting for a phone (#181): the address the FE listens on is the one
+# sign-in returns to and emailed links point at. Prod never reads it.
+@test "FE_BIND also sets the FE's and mailer's public address" {
+  run ruby -ryaml -e '
+    svcs = (YAML.load_file(ARGV[0], aliases: true) rescue YAML.load_file(ARGV[0])).fetch("services")
+    puts svcs["fe"]["environment"].values_at("AUTH_URL", "PUBLIC_HOSTNAME"), svcs["mailer"]["environment"]["PUBLIC_HOSTNAME"]
+  ' "$ROOT_DIR/docker-compose.yml"
+  [ "${lines[0]}" = 'http://${FE_BIND:-localhost}:${FE_PORT_EXT:-5201}' ]
+  [ "${lines[1]}" = '${FE_BIND:-localhost}' ]
+  [ "${lines[2]}" = '${FE_BIND:-localhost}' ]
+  ! grep -q FE_BIND "$ROOT_DIR/compose.prod.yml"
 }
 
 @test "prod compose binds every published port to localhost" {

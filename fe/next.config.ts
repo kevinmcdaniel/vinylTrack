@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+import { devOrigins } from "./src/lib/config";
 
 // Response headers (#134). They live here, not in Cloudflare rules: in the
 // repo, tested (next.config.test.ts), and the same locally as in production.
@@ -42,6 +43,8 @@ export default function nextConfig(phase: string): NextConfig {
     // Production image (#60) ships .next/standalone: server.js plus only the
     // node_modules it actually imports. `next dev` ignores this.
     output: "standalone",
+    // Next blocks its dev scripts for other hosts, so a phone's page never starts (#181).
+    ...(dev ? { allowedDevOrigins: devOrigins() } : {}),
     // Nothing uses next/image, and /_next/image is reachable without a session
     // (proxy.ts skips it), so the optimizer is off rather than exposed (#129).
     images: { unoptimized: true },

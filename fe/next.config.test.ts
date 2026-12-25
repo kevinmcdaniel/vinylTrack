@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants';
 import configFor from './next.config';
 
@@ -19,6 +19,16 @@ const directives = (policy: string) =>
   }));
 
 describe('next.config', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  // #181: without it Next blocks its dev scripts from a phone, so the sign-in
+  // page never hydrates and the captcha never shows.
+  it('lets the dev server, and only it, serve the LAN host', () => {
+    vi.stubEnv('PUBLIC_HOSTNAME', '192.168.1.20');
+    expect(configFor(PHASE_DEVELOPMENT_SERVER).allowedDevOrigins).toEqual(['192.168.1.20']);
+    expect(configFor(PHASE_PRODUCTION_BUILD)).not.toHaveProperty('allowedDevOrigins');
+  });
+
   // #129 item 3: nothing uses next/image, and proxy.ts lets /_next/image
   // through unauthenticated, so the optimizer stays off.
   it('turns the image optimizer off', () => {
