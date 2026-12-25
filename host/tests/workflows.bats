@@ -28,3 +28,15 @@ uses_lines() {
     return 1
   fi
 }
+
+# The home server runs these scripts under macOS's /bin/bash 3.2, so Linux
+# won't do, and GitHub often has no arm64 Mac free (#183).
+@test "the host-script tests run on an Intel macOS runner" {
+  run ruby -ryaml -e '
+    jobs = YAML.load_file(ARGV[0]).fetch("jobs").values
+    puts jobs.select { |j| Array(j["steps"]).any? { |s| s["run"].to_s.include?("bats") } }.map { |j| j["runs-on"] }
+  ' "$WORKFLOWS/ci.yml"
+  [ "$status" -eq 0 ]
+  [ "${#lines[@]}" -eq 1 ]
+  [[ "$output" =~ ^macos-[0-9]+-intel$ ]]
+}
