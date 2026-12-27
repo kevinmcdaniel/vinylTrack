@@ -27,7 +27,7 @@
     "@types/supertest": "^7.2.1",
     "eslint": "^9.39.5",
     "globals": "^17.13.0",
-    "nodemon": "^3.1.14",
+    "nodemon": "3.1.11",
     "supertest": "^7.3.1",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
