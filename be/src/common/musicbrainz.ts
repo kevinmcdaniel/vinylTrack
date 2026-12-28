@@ -2,8 +2,11 @@
 //
 // MusicBrainz asks for about 1 request a second per IP and a User-Agent that
 // names the app and a contact. Every call goes through one queue that spaces
-// them, a 503 (their rate-limit answer) is retried once, and any other failure
-// becomes an UpstreamError (503 to our caller). Log lines carry the resource
+// them. A 503 is usually MusicBrainz being out of its limit for everyone, and
+// the same overload shows as dropped connections and random 500s (#187), so all
+// three are tried again for up to MUSICBRAINZ_BUSY_MS. After that, and for any other failure, it is an
+// UpstreamError (503 to our caller). Good answers are remembered for a while,
+// so applying a match reads what its confirm screen showed. Log lines carry the resource
 // and the status or error name, never the query: it is what someone typed.
 import { getConfig } from '../config.js';
 import { UpstreamError } from './errorHandler.js';
@@ -12,7 +15,16 @@ const BASE = 'https://musicbrainz.org/ws/2/';
 const CONTACT = 'https://github.com/kevinmcdaniel/vinylTrack';
 export const MUSICBRAINZ_SPACING_MS = 1100;
 export const MUSICBRAINZ_TIMEOUT_MS = 10_000;
+// How long after being asked for a call may still be tried again, and how
+// far apart the tries are (longer if Retry-After says so, up to the cap). The
+// limit for everyone refills every 2 s and runs out about a second later, so
+// the gap must not be near 2 s, or every try lands on the same moment.
+export const MUSICBRAINZ_BUSY_MS = 15_000;
+const RETRY_WAIT_MS = 1200;
 const MAX_RETRY_WAIT_MS = 5000;
+// Good answers kept in memory. A heavy release is some tens of kB of JSON.
+export const MUSICBRAINZ_REMEMBER_MS = 10 * 60_000;
+export const MUSICBRAINZ_REMEMBER_MAX = 20;
 // Calls allowed to wait behind the one in flight; one more is refused as busy.
 export const MUSICBRAINZ_MAX_WAITING = 5;
 
@@ -58,7 +70,9 @@ export function createMusicbrainzClient(deps: MusicbrainzDeps): MusicbrainzClien
   // signal as the fetch (Node's fetch aborts a body read with it too), so a
   // stalled or unparseable body is an UpstreamError, never a 500, and never
   // holds the queue past the timeout.
-  type Answer = { status: number; retryAfter: string | null; body?: unknown };
+  // `dropped`: the connection failed (fetch's TypeError), which is worth another
+  // try; a timeout already took its 10 s.
+  type Answer = { status: number | 'dropped'; retryAfter: string | null; body?: unknown };
   const once = async (url: string, resource: string): Promise<Answer> => {
     await takeSlot();
     try {
@@ -71,30 +85,50 @@ export function createMusicbrainzClient(deps: MusicbrainzDeps): MusicbrainzClien
       return answer;
     } catch (error) {
       deps.log('musicbrainz', resource, error instanceof Error ? error.name : 'error');
+      if (error instanceof TypeError) return { status: 'dropped', retryAfter: null };
       throw new UpstreamError('MusicBrainz lookup is unavailable right now; try again.');
     }
   };
 
-  const call = async (path: string, params: Record<string, string>) => {
-    const url = new URL(path, BASE);
-    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-    url.searchParams.set('fmt', 'json');
-    const resource = path.split('/')[0] || path;
+  // Oldest first, as a Map keeps its insertion order.
+  const answers = new Map<string, { body: unknown; at: number }>();
+  const remembered = (url: string) => {
+    const found = answers.get(url);
+    return found && deps.now() - found.at < MUSICBRAINZ_REMEMBER_MS ? found : undefined;
+  };
+  const remember = (url: string, body: unknown) => {
+    answers.delete(url);
+    answers.set(url, { body, at: deps.now() });
+    if (answers.size > MUSICBRAINZ_REMEMBER_MAX) answers.delete(answers.keys().next().value!);
+  };
 
-    let res = await once(url.toString(), resource);
-    if (res.status === 503) {
-      deps.log('musicbrainz', resource, 503);
-      const seconds = Number(res.retryAfter);
-      const wait = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, MAX_RETRY_WAIT_MS) : MUSICBRAINZ_SPACING_MS;
+  // `deadline` counts from when the call was asked for, so time spent queued
+  // behind a busy spell isn't followed by another full wait.
+  const call = async (url: string, resource: string, deadline: number) => {
+    const found = remembered(url);
+    if (found) return found.body;
+    for (;;) {
+      const { status, retryAfter, body } = await once(url, resource);
+      if (status === 404) return null;
+      if (status !== 'dropped') {
+        if (status >= 200 && status < 300) {
+          remember(url, body);
+          return body;
+        }
+        deps.log('musicbrainz', resource, status);
+      }
+      const seconds = Number(retryAfter);
+      const wait = Math.min(Math.max(Number.isFinite(seconds) ? seconds * 1000 : 0, RETRY_WAIT_MS), MAX_RETRY_WAIT_MS);
+      const passing = status === 'dropped' || status >= 500;
+      if (!passing || deps.now() + wait > deadline) {
+        // lookup.ts tells the two apart: a lighter read may get past an
+        // answer that fails, but not past a server that is busy.
+        throw new UpstreamError(status === 'dropped' || status === 503
+          ? 'MusicBrainz lookup is busy; try again in a moment.'
+          : 'MusicBrainz lookup is unavailable right now; try again.');
+      }
       nextSlot = Math.max(nextSlot, deps.now() + wait);
-      res = await once(url.toString(), resource);
     }
-    if (res.status === 404) return null;
-    if (res.status < 200 || res.status >= 300) {
-      deps.log('musicbrainz', resource, res.status);
-      throw new UpstreamError('MusicBrainz lookup is busy; try again in a moment.');
-    }
-    return res.body;
   };
 
   // Calls not yet finished: the one in flight plus those waiting behind it.
@@ -102,15 +136,23 @@ export function createMusicbrainzClient(deps: MusicbrainzDeps): MusicbrainzClien
 
   return {
     get: (path, params = {}) => {
+      const target = new URL(path, BASE);
+      for (const [k, v] of Object.entries(params)) target.searchParams.set(k, v);
+      target.searchParams.set('fmt', 'json');
+      const url = target.toString();
+      const resource = path.split('/')[0] || path;
+      const found = remembered(url);
+      if (found) return Promise.resolve(found.body);
       // One at a time, so a burst would wait minutes, long after the person
       // gave up: past MUSICBRAINZ_MAX_WAITING behind the one in flight, say busy now.
       if (pending > MUSICBRAINZ_MAX_WAITING) {
-        deps.log('musicbrainz', path.split('/')[0] || path, 'queue full');
+        deps.log('musicbrainz', resource, 'queue full');
         return Promise.reject(new UpstreamError('MusicBrainz lookup is busy; try again in a moment.'));
       }
       pending += 1;
+      const deadline = deps.now() + MUSICBRAINZ_BUSY_MS;
       // Chained so calls run one after another; a failure doesn't stop the next.
-      const result = queue.then(() => call(path, params)).finally(() => { pending -= 1; });
+      const result = queue.then(() => call(url, resource, deadline)).finally(() => { pending -= 1; });
       queue = result.catch(() => undefined);
       return result;
     },
