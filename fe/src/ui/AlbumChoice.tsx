@@ -31,6 +31,8 @@ export type AlbumPrefill = {
   catalogNumber: string | null;
   /** The hidden field its id goes in, and the source's name. */
   release: { field: 'musicbrainzReleaseId' | 'discogsReleaseId'; id: string; from: string };
+  /** The Discogs release that filled some of it in too (#169), and which fields were picked from there. */
+  linked?: { id: string; from: string };
   barcode: string | null;
   coverImageUrl: string | null;
   credit: string;
@@ -186,6 +188,8 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
               {lookupHref && <Link href={lookupHref} className="text-primary underline">Look up a different one</Link>}
             </p>
             <input type="hidden" name={prefill.release.field} value={prefill.release.id} />
+            {prefill.linked && <input type="hidden" name="discogsReleaseId" value={prefill.linked.id} />}
+            {prefill.linked?.from && <input type="hidden" name="lookupFrom" value={prefill.linked.from} />}
             {prefill.barcode && <input type="hidden" name="barcode" value={prefill.barcode} />}
             {prefill.coverImageUrl && <input type="hidden" name="coverImageUrl" value={prefill.coverImageUrl} />}
           </div>
@@ -194,7 +198,7 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
             Have the record in hand? <Link href={lookupHref} className="text-primary underline">Look it up</Link> by catalog number or barcode to fill this in. Do it first: the form starts over when you come back.
           </p>
         )}
-        {prefill?.release.field === 'discogsReleaseId' && <DiscogsCredit releaseId={prefill.release.id} />}
+        {(prefill?.linked || prefill?.release.field === 'discogsReleaseId') && <DiscogsCredit releaseId={(prefill.linked ?? prefill.release).id} />}
         <label className={label}>
           Title
           <input name="albumTitle" defaultValue={prefill?.title} className={input} />

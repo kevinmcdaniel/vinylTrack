@@ -125,6 +125,7 @@ describe('/album/[id]/lookup with Discogs', () => {
   it('offers no Discogs without a token', async () => {
     discogs = false;
     signedIn();
+    expect(await html({ searched: '1', title: 'x', source: 'both' })).not.toContain('Discogs');
     expect(await html({ searched: '1', title: 'x', source: 'discogs' })).not.toContain('Discogs');
     expect(searchUrl!.pathname).toContain('/musicbrainz/');
   });
@@ -158,6 +159,30 @@ describe('/album/[id]/lookup with Discogs', () => {
     vi.restoreAllMocks();
     signedIn(() => reply(503));
     expect(await html({ searched: '1', title: 'x', source: 'discogs' })).toContain('Discogs is busy right now');
+  });
+
+  it('searches both at once, each with its own results and its own trouble', async () => {
+    signedIn();
+    const one = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+      if (new URL(String(input)).pathname.endsWith('/lookup/discogs/search')) return reply(200, { searchedBy: 'artist-title', candidates: [found] });
+      return one(input, init);
+    });
+    const out = await html({ searched: '1', title: 'Moanin', source: 'both' });
+    expect(out).toContain(`href="/album/a-1/lookup/${MB}"`);
+    expect(out).toContain('href="/album/a-1/lookup/1234567"');
+    expect(out).toContain('Found by catalog number on MusicBrainz');
+    expect(out).toContain('Found by artist and title on Discogs');
+    // Ten MusicBrainz results would otherwise hide Discogs' on a phone.
+    expect(out).toContain('href="#on-discogs"');
+    expect(out).toContain('id="on-discogs"');
+    expect(out).toMatch(/<button(?=[^>]*name="source")[^>]*value="both"/);
+
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => (
+      new URL(String(input)).pathname.endsWith('/lookup/discogs/search') ? reply(503) : one(input, init)));
+    const half = await html({ searched: '1', title: 'Moanin', source: 'both' });
+    expect(half).toContain('Discogs is busy right now');
+    expect(half).toContain(`href="/album/a-1/lookup/${MB}"`);
   });
 
   it('says a refused token is an admin’s to fix, not a wait', async () => {

@@ -93,3 +93,56 @@ describe('/collection/[id]/lookup/[releaseId]', () => {
     expect(await html()).toMatch(/MusicBrainz is busy/);
   });
 });
+
+describe('/collection/[id]/lookup/[releaseId] when MusicBrainz links Discogs (#169)', () => {
+  const { musicbrainzReleaseId: _mb, ...rest } = release;
+  const linked = { ...release, source: 'musicbrainz', barcode: null, linkedDiscogsId: '1234567', tracks: [], people: [], credits: [] };
+  const theirs = {
+    ...rest, source: 'discogs', discogsReleaseId: '1234567', genre: 'Jazz / Hard Bop', barcode: '0888', coverImageUrl: null, tracks: [], people: [], credits: [],
+    label: { name: 'Blue Note Records', match: null },
+  };
+  const page = async (discogs: () => Response = () => reply(200, theirs)) => {
+    signedIn(() => reply(200, linked));
+    const one = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => (String(input).endsWith('/lookup/discogs/release/1234567') ? discogs() : one(input, init)));
+    return html();
+  };
+  beforeEach(() => { stubAppEnv(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('asks only about what differs, starting on MusicBrainz, and fills its gaps from Discogs', async () => {
+    const out = await page();
+    expect(out).toMatch(/<input type="radio" name="from_genre" checked="" value="musicbrainz"\/>/);
+    expect(out).toMatch(/<input type="radio" name="from_genre" value="discogs"\/>/);
+    expect(out).not.toContain('from_year');
+    expect(out).toContain('Barcode 0888');
+    expect(out).toContain('Data provided by Discogs.');
+  });
+
+  it('lets the label go with the pick, adding whichever we lack', async () => {
+    const out = await page();
+    expect(out).toMatch(/<input type="radio" name="from_label" value="discogs"\/>/);
+    expect(out).toContain('will add Blue Note Records');
+    expect(out).toMatch(/<input type="hidden" name="dc_addLabel" value="1"\/>/);
+    expect(out).toContain('name="dc_labelName" value="Blue Note Records"');
+    // The artists agree, so they keep their ordinary boxes.
+    expect(out).toMatch(/<input type="checkbox" name="addArtist" checked="" value="Lee Morgan"\/>/);
+  });
+
+  it('lists both sets of tracks, since a count alone can’t be chosen between', async () => {
+    const t = (title: string) => [{ disc: 1, side: 'A', position: 'A1', title, lengthMs: 575000 }];
+    linked.tracks = t('Moanin’') as never[];
+    try {
+      const out = await page(() => reply(200, { ...theirs, tracks: t('Moanin (Take 2)') }));
+      expect(out).toContain('A1 Moanin’ 9:35');
+      expect(out).toContain('A1 Moanin (Take 2) 9:35');
+    } finally { linked.tracks = []; }
+  });
+
+  it('goes on with MusicBrainz alone when Discogs can’t answer', async () => {
+    const out = await page(() => reply(503));
+    expect(out).toContain('Discogs is busy right now');
+    expect(out).not.toContain('from_genre');
+    expect(out).not.toContain('name="discogsReleaseId"');
+  });
+});

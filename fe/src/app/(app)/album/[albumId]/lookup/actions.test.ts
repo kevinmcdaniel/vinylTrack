@@ -308,3 +308,74 @@ describe('applyLookup from Discogs (#169)', () => {
     await expect(applyLookup(form({ ...fields, discogsReleaseId: '1234567' }))).rejects.toThrow('REDIRECT /album/a-1/lookup/1234567?error=nothing');
   });
 });
+
+// Both sources have the release (#169): each field says whose value to use.
+describe('applyLookup from both', () => {
+  const DC = '1234567';
+  const both = {
+    ...incoming, discogsReleaseId: DC, dc_title: 'Moanin', dc_year: '1959', dc_genre: 'Jazz / Hard Bop', dc_labelName: 'Blue Note Records', dc_labelId: '',
+    dc_artistName: 'Art Blakey', dc_artistId: '', dc_artistSourceId: '29977',
+  };
+  const ids = { musicbrainzReleaseId: MB, discogsReleaseId: DC };
+  const saved = () => apiPatch.mock.calls.find(([path]) => path === '/album/a-1')?.[1];
+
+  it('takes each field from the one picked, keeps both ids, and leaves the rest', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(applyLookup(form({ ...both, from_title: '', from_year: 'musicbrainz', from_genre: 'discogs' })))
+      .rejects.toThrow(/^REDIRECT \/album\/a-1\?looked-up=both$/);
+    expect(saved()).toEqual({ ...ids, year: 1958, genre: 'Jazz / Hard Bop' });
+  });
+
+  it('adds the label and artists of the one picked, with ids from there', async () => {
+    apiPatch.mockResolvedValue({});
+    apiPost.mockImplementation(async (path: string) => ({ id: `new${path}` }));
+    await expect(applyLookup(form({ ...both, from_label: 'discogs', from_artists: 'discogs' }))).rejects.toThrow(/looked-up=both/);
+    expect(apiPost.mock.calls).toEqual([['/label', { name: 'Blue Note Records' }], ['/artist', { name: 'Art Blakey', discogsId: '29977' }]]);
+    expect(saved()).toEqual({ ...ids, labelId: 'new/label', artistIds: ['new/artist'] });
+  });
+
+  it('adds a new artist once when the artists and the personnel come from different places', async () => {
+    apiPatch.mockResolvedValue({});
+    apiPost.mockResolvedValue({ id: 'new-ab' });
+    apiGet.mockResolvedValue({
+      tracks: [], people: [{ discogsId: '29977', name: 'art blakey', kind: 'unknown', match: null }],
+      credits: [{ discogsId: '29977', role: 'performer', detail: 'drums', creditedAs: null, track: null }],
+    });
+    await expect(applyLookup(form({
+      ...both, in_artistName: 'Art Blakey', in_artistId: '', in_artistSourceId: 'mb-ab', from_artists: 'musicbrainz', from_credits: 'discogs',
+    }))).rejects.toThrow(/looked-up=both/);
+    expect(apiPost).toHaveBeenCalledExactlyOnceWith('/artist', { name: 'Art Blakey', musicbrainzId: 'mb-ab' });
+    expect(apiPatch).toHaveBeenCalledWith('/artist/new-ab', { discogsId: '29977' });
+    expect(saved()).toMatchObject({ artistIds: ['new-ab'], credits: [{ artistId: 'new-ab', source: 'discogs' }] });
+  });
+
+  it('ignores a source it doesn’t know', async () => {
+    await expect(applyLookup(form({ ...both, from_genre: 'elsewhere' }))).rejects.toThrow(`REDIRECT /album/a-1/lookup/${MB}?error=nothing`);
+    expect(apiPatch).not.toHaveBeenCalled();
+  });
+
+  describe('tracks from one, personnel from the other', () => {
+    const release = {
+      source: 'discogs', discogsReleaseId: DC,
+      tracks: [{ disc: 1, side: 'A', position: 'A1', title: 'Moanin', lengthMs: null }, { disc: 1, side: 'A', position: 'A2', title: 'Are You Real', lengthMs: null }],
+      people: [{ discogsId: '11', name: 'Lee Morgan', kind: 'unknown', match: { id: 'ar-m', name: 'Lee Morgan', kind: 'person', by: 'discogs' } }],
+      credits: [{ discogsId: '11', role: 'performer', detail: 'trumpet', creditedAs: null, track: 1 }],
+    };
+    const go = (in_tracks: string) => {
+      apiPatch.mockResolvedValue({});
+      apiGet.mockImplementation(async (path: string) => (path === `/lookup/discogs/release/${DC}` ? release : null));
+      return applyLookup(form({ ...both, in_tracks, from_tracks: 'musicbrainz', from_credits: 'discogs' }));
+    };
+
+    it('places the personnel on the tracks picked', async () => {
+      await expect(go('A2 Are You Real?\nA1 Moanin’')).rejects.toThrow(/looked-up=both/);
+      expect(saved().credits).toEqual([{ artistId: 'ar-m', role: 'performer', detail: 'trumpet', creditedAs: null, source: 'discogs', track: 0 }]);
+      expect(saved().tracks).toHaveLength(2);
+    });
+
+    it('refuses, writing nothing, when the picked tracks lack one', async () => {
+      await expect(go('A1 Moanin’')).rejects.toThrow(`REDIRECT /album/a-1/lookup/${MB}?error=credits-tracks`);
+      expect(apiPatch).not.toHaveBeenCalled();
+    });
+  });
+});

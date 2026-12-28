@@ -3,8 +3,8 @@ import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
-import { isDiscogsId, releaseField, releaseIdOf, releasePath, SOURCE_NAMES, sourceOfRelease } from '@/lib/lookup';
-import { lookupProblem } from '@/lib/lookupSearch';
+import { isDiscogsId, parseFrom, pickRelease, releaseField, releaseIdOf, releasePath, SOURCE_NAMES, sourceOfRelease } from '@/lib/lookup';
+import { lookupProblem, readLinked } from '@/lib/lookupSearch';
 import { requireActiveUser } from '@/lib/session';
 import { storeOptions } from '@/lib/stores';
 import type { Artist, Collection, Label, Location, LookupRelease, OwnerRow, Source } from '@/lib/types';
@@ -37,10 +37,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * The release picked on this collection's lookup (#16), read again so the URL
  * carries only its id. The label and artists the confirm screen added are
  * matched by now; any left unmatched are simply not picked. A release
- * the source no longer has, or a busy source, opens an empty New album.
+ * the source no longer has, or a busy source, opens an empty New album. With
+ * both ids (#169) it is MusicBrainz's, with the `from` fields and whatever it
+ * lacks taken from Discogs.
  */
-async function readPrefill(mbid: string | undefined, discogsId: string | undefined): Promise<{ prefill?: AlbumPrefill; matrix?: MatrixSuggestion; problem?: string }> {
-  const id = discogsId && isDiscogsId(discogsId) ? discogsId : mbid && UUID.test(mbid) ? mbid : undefined;
+async function readPrefill(mbid: string | undefined, discogs: string | undefined, from: string): Promise<{ prefill?: AlbumPrefill; matrix?: MatrixSuggestion; problem?: string }> {
+  const mbId = mbid && UUID.test(mbid) ? mbid : undefined;
+  const discogsId = discogs && isDiscogsId(discogs) ? discogs : undefined;
+  const id = mbId ?? discogsId;
   if (!id) return {};
   const source = sourceOfRelease(id);
   let release: LookupRelease;
@@ -51,14 +55,20 @@ async function readPrefill(mbid: string | undefined, discogsId: string | undefin
     if (e instanceof ApiError && e.status === 503) return { problem: `Nothing was filled in. ${lookupProblem(source, e)}` };
     throw e;
   }
+  const { linked, problem } = mbId && discogsId ? await readLinked({ ...release, linkedDiscogsId: discogsId }) : {};
+  const picked = parseFrom(from);
+  if (linked) release = pickRelease(release, linked, picked);
+  const matrixFrom = discogsId && (linked || release.source === 'discogs') ? discogsId : undefined;
   return {
+    problem,
     // The etching is the copy's, so it is offered below, not filled in (#169).
-    ...(release.source === 'discogs' && release.matrixRunout ? { matrix: { text: release.matrixRunout, releaseId: release.discogsReleaseId } } : {}),
+    ...(matrixFrom && release.matrixRunout ? { matrix: { text: release.matrixRunout, releaseId: matrixFrom } } : {}),
     prefill: {
       title: release.title, format: release.format, year: release.year, genre: release.genre,
       artistIds: release.artists.flatMap((a) => (a.match ? [a.match.id] : [])),
       labelId: release.label?.match?.id ?? null, catalogNumber: release.catalogNumber,
-      release: { field: releaseField(source), id: releaseIdOf(release), from: SOURCE_NAMES[source] }, barcode: release.barcode, coverImageUrl: release.coverImageUrl,
+      release: { field: releaseField(source), id: releaseIdOf(release), from: linked ? 'MusicBrainz and Discogs' : SOURCE_NAMES[source] }, barcode: release.barcode, coverImageUrl: release.coverImageUrl,
+      ...(linked ? { linked: { id: releaseIdOf(linked), from: [...picked].join(',') } } : {}),
       tracks: release.tracks,
       credit: release.title === release.artistCredit ? release.title : `${release.title} · ${release.artistCredit}`,
     },
@@ -87,7 +97,7 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
     apiGet<Artist[]>('/artist'),
     apiGet<Label[]>('/label'),
     q ? searchAlbums(collection.id, q) : Promise.resolve([]),
-    readPrefill(one(query.mbid), one(query.discogs)),
+    readPrefill(one(query.mbid), one(query.discogs), one(query.from) ?? ''),
   ]);
   const kind = collection.kind === 'digital' ? 'digital' : 'physical';
   return (

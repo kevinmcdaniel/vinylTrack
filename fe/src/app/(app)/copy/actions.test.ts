@@ -354,4 +354,12 @@ describe('matrix / runout', () => {
     apiPost.mockRejectedValue(new ApiError(406, 'x'));
     await expect(addCopy(form(fields))).rejects.toThrow('REDIRECT /collection/c1/copy/new?error=invalid&mode=new&discogs=1234567');
   });
+
+  it('keeps what was picked from each source through a refusal', async () => {
+    apiPost.mockRejectedValue(new ApiError(406, 'x'));
+    const mbid = '68cf83c9-3f68-4af2-9edd-37f22d5da600';
+    await expect(addCopy(form({
+      collectionId: 'c1', albumMode: 'new', albumTitle: 'Moanin', musicbrainzReleaseId: mbid, discogsReleaseId: '1234567', lookupFrom: 'genre,label', locationId: 'l-1', ownerId: 'o-1',
+    }))).rejects.toThrow(`REDIRECT /collection/c1/copy/new?error=invalid&mode=new&mbid=${mbid}&discogs=1234567&from=genre%2Clabel`);
+  });
 });

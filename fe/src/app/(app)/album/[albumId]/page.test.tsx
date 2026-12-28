@@ -236,6 +236,7 @@ describe('/album/[id] with a Discogs release', () => {
   afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
 
   it('credits Discogs with a link to the release, and only then', async () => {
+    expect(await page({ discogsReleaseId: '1234567' }, { 'looked-up': 'both' })).toContain('Updated from MusicBrainz and Discogs.');
     const out = await page({ discogsReleaseId: '1234567' }, { 'looked-up': 'discogs' });
     expect(out).toMatch(/<a href="https:\/\/www\.discogs\.com\/release\/1234567"[^>]*>Data provided by Discogs\.<\/a>/);
     expect(out).toContain('Updated from Discogs.');

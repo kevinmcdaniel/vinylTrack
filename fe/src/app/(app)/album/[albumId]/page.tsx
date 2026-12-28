@@ -35,7 +35,7 @@ export default async function AlbumPage({ params, searchParams }: Props) {
   // After Add copy from the collection page (#123): `?added=<copy id>`, the same rule.
   const added = album.copies.find((c) => c.id === query.added);
   // After a confirmed lookup (#16, #169).
-  const lookedUp = query['looked-up'] === '1' ? 'MusicBrainz' : query['looked-up'] === 'discogs' ? 'Discogs' : null;
+  const lookedUp = query['looked-up'] === '1' ? 'MusicBrainz' : query['looked-up'] === 'discogs' ? 'Discogs' : query['looked-up'] === 'both' ? 'MusicBrainz and Discogs' : null;
 
   return (
     <div className="flex flex-col gap-5">

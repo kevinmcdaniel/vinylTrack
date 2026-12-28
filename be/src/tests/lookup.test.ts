@@ -15,6 +15,10 @@ vi.mock('../common/musicbrainz.js', async (importOriginal) => ({
   musicbrainz: () => ({ get }),
 }));
 
+// Whether the server has a Discogs token (#169) decides if a link is passed on.
+let discogsOn = false;
+vi.mock('../common/discogs.js', () => ({ discogs: () => (discogsOn ? { get: vi.fn() } : null) }));
+
 const { default: app } = await import('../app.js');
 const { prisma } = await import('../database.js');
 
@@ -118,11 +122,23 @@ describe('GET /api/lookup/musicbrainz/release/:id', () => {
     const res = await request(app).get(`/api/lookup/musicbrainz/release/${LP.toUpperCase()}`).set(authHeader(active.email));
     expect(res.status).toBe(200);
     expect(get.mock.calls[0]![0]).toBe(`release/${LP}`);
-    expect(get.mock.calls[0]![1]).toEqual({ inc: 'artist-credits+labels+release-groups+media+genres+recordings+artist-rels+recording-level-rels+work-rels+work-level-rels' });
+    expect(get.mock.calls[0]![1]).toEqual({ inc: 'artist-credits+labels+release-groups+media+genres+recordings+url-rels+artist-rels+recording-level-rels+work-rels+work-level-rels' });
     expect(res.body.data).toMatchObject({
       musicbrainzReleaseId: LP, title: 'Art Blakey and The Jazz Messengers', year: 1958, format: 'LP',
       catalogNumber: 'BLP 4003', label: { name: BLUE_NOTE, match: { id: blueNote.id, name: BLUE_NOTE.toUpperCase() } },
     });
+  });
+
+  // #169: the FE follows a link to the same pressing on Discogs, when it can read it.
+  it('passes on the Discogs release it links to, only when Discogs is set up', async () => {
+    const linked = { ...RELEASE, relations: [...(RELEASE.relations ?? []), { type: 'discogs', 'target-type': 'url', url: { resource: 'https://www.discogs.com/release/1234567' } }] };
+    const read = async () => {
+      get.mockResolvedValueOnce(linked);
+      return (await request(app).get(`/api/lookup/musicbrainz/release/${LP}`).set(authHeader(active.email))).body.data.linkedDiscogsId;
+    };
+    expect(await read()).toBeNull();
+    discogsOn = true;
+    try { expect(await read()).toBe('1234567'); } finally { discogsOn = false; }
   });
 
   // #168: the relationship includes make a heavier read. When that read
@@ -133,7 +149,7 @@ describe('GET /api/lookup/musicbrainz/release/:id', () => {
     get.mockResolvedValueOnce(RELEASE);
     const res = await request(app).get(`/api/lookup/musicbrainz/release/${LP}`).set(authHeader(active.email));
     expect(res.status).toBe(200);
-    expect(get.mock.calls[1]![1]).toEqual({ inc: 'artist-credits+labels+release-groups+media+genres+recordings' });
+    expect(get.mock.calls[1]![1]).toEqual({ inc: 'artist-credits+labels+release-groups+media+genres+recordings+url-rels' });
     expect(res.body.data).toMatchObject({ title: 'Art Blakey and The Jazz Messengers', people: [], credits: [], personnelSkipped: true });
   });
 

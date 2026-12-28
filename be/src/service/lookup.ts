@@ -7,6 +7,7 @@
 // when the confirm screen would have to offer to add one.
 import { prisma } from '../database.js';
 import { MAX_MEMBERS, MAX_TRACKS } from '../common/fields.js';
+import { discogs } from '../common/discogs.js';
 import { luceneQuery, musicbrainz } from '../common/musicbrainz.js';
 import { UpstreamError } from '../common/errorHandler.js';
 
@@ -30,6 +31,9 @@ export type MbRelation = {
   'target-credit'?: string;
   artist?: { id: string; name: string; type?: string | null };
   work?: { title: string; relations?: MbRelation[] };
+  // Only with inc=url-rels (#169).
+  url?: { resource: string };
+  ended?: boolean;
 };
 export type MbRelease = {
   id: string;
@@ -214,6 +218,17 @@ export const matchArtist = <S extends 'musicbrainz' | 'discogs'>(source: S, id: 
   return byName ? { id: byName.id, name: byName.name, kind: byName.kind ?? 'unknown', by: 'name' as const } : null;
 };
 
+// The same pressing on Discogs, when MusicBrainz links exactly one (#169). A
+// link to a master is left out: it stands for every pressing, not this one.
+export const discogsLinkOf = (release: MbRelease): string | null => {
+  const ids = new Set((release.relations ?? []).flatMap((r) => {
+    if (r.type !== 'discogs' || r.ended) return [];
+    const id = r.url?.resource.match(/^https?:\/\/(?:www\.)?discogs\.com\/(?:[^/]+\/)?release\/([1-9]\d{0,9})(?!\d)/i)?.[1];
+    return id ? [id] : [];
+  }));
+  return ids.size === 1 ? [...ids][0]! : null;
+};
+
 export const toReleaseFields = (release: MbRelease, labels: Row[], artists: ArtistRow[], personnelSkipped = false) => {
   const { people, credits } = personnelSkipped ? { people: [], credits: [] } : creditsOf(release);
   const [firstLabel] = labelsOf(release);
@@ -280,7 +295,7 @@ export const searchReleasesService = (input: SearchInput) =>
     return (body?.releases ?? []).map(toCandidate);
   });
 
-const BASE_INC = 'artist-credits+labels+release-groups+media+genres+recordings';
+const BASE_INC = 'artist-credits+labels+release-groups+media+genres+recordings+url-rels';
 const PERSONNEL_INC = '+artist-rels+recording-level-rels+work-rels+work-level-rels';
 
 // The relationship includes (#168) make a much heavier read. When it fails
@@ -321,7 +336,11 @@ export const getReleaseService = async (musicbrainzReleaseId: string) => {
     labelNames.length ? prisma.label.findMany({ where: { OR: insensitive(labelNames) }, select: { id: true, name: true } }) : [],
     artistNames.length ? artistsLike(artistNames, musicbrainzIds) : [],
   ]);
-  return toReleaseFields(release, labels, artists, personnelSkipped);
+  return {
+    ...toReleaseFields(release, labels, artists, personnelSkipped),
+    // Nothing to follow it with on a server with no Discogs token.
+    linkedDiscogsId: discogs() ? discogsLinkOf(release) : null,
+  };
 };
 
 // A group's own members (#170); `forward` would be a band it is in.

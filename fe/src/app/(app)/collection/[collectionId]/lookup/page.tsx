@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { canSearch, lookupQueryFrom } from '@/lib/lookup';
-import { lookupSources, pickSource, runLookupSearch } from '@/lib/lookupSearch';
+import { lookupSources, pickSource, runLookupSearches } from '@/lib/lookupSearch';
 import type { Collection, Label, LookupSources } from '@/lib/types';
 import LookupSearch from '@/ui/LookupSearch';
 
@@ -37,7 +37,7 @@ export default async function CollectionLookupPage({ params, searchParams }: Pro
 
   const q = lookupQueryFrom(query);
   const source = pickSource(query.source, sources);
-  const outcome = canSearch(q) ? await runLookupSearch(q, source) : null;
+  const results = canSearch(q) ? await runLookupSearches(q, source) : [];
   const id = encodeURIComponent(collection.id);
 
   return (
@@ -46,7 +46,7 @@ export default async function CollectionLookupPage({ params, searchParams }: Pro
         <Link href={`/collection/${id}/copy/new?mode=new`} className="text-sm text-primary underline">← Add a copy to {collection.name}</Link>
         <h1 className="mt-2 font-display text-lg font-semibold">Look up a new album</h1>
       </div>
-      <LookupSearch query={q} labels={labels} outcome={outcome} base={`/collection/${id}/lookup`} source={source} sources={sources} />
+      <LookupSearch query={q} labels={labels} results={results} base={`/collection/${id}/lookup`} source={source} sources={sources} />
     </section>
   );
 }

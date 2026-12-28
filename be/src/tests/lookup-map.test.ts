@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { albumFormat, creditsOf, toCandidate, toReleaseFields, tracksOf, type MbRelease } from '../service/lookup.js';
+import { albumFormat, creditsOf, discogsLinkOf, toCandidate, toReleaseFields, tracksOf, type MbRelease } from '../service/lookup.js';
 
 // Mapping MusicBrainz releases to our shapes (#16), against real responses for
 // Moanin' (Blue Note BLP 4003), trimmed: the search returns the 1958 LP and
@@ -127,6 +127,27 @@ describe('toReleaseFields', () => {
 
 // #167: a release's track list as album tracks. The printed number is the
 // position; its leading letters are the side; the medium is the disc.
+describe('discogsLinkOf', () => {
+  const link = (resource: string, over: object = {}) => ({ type: 'discogs', 'target-type': 'url', url: { resource }, ...over });
+  const of = (...relations: object[]) => discogsLinkOf({ ...release, relations } as MbRelease);
+  it('reads the release number from the link, however it is written', () => {
+    expect(of(link('https://www.discogs.com/release/1234567'))).toBe('1234567');
+    expect(of(link('http://www.discogs.com/Art-Blakey-Moanin/release/1234567'))).toBe('1234567');
+    expect(of(link('https://www.discogs.com/release/1234567-Art-Blakey-Moanin'))).toBe('1234567');
+  });
+  it('is null without one: a master names no pressing, and an ended link is wrong', () => {
+    expect(of()).toBeNull();
+    expect(of(link('https://www.discogs.com/master/33335'))).toBeNull();
+    expect(of(link('https://example.com/release/1234567'))).toBeNull();
+    expect(of(link('https://www.discogs.com/release/1234567', { ended: true }))).toBeNull();
+    expect(of({ type: 'discogs', 'target-type': 'url' })).toBeNull();
+  });
+  it('is null when two different releases are linked, since neither is surely this one', () => {
+    expect(of(link('https://www.discogs.com/release/1'), link('https://www.discogs.com/release/2'))).toBeNull();
+    expect(of(link('https://www.discogs.com/release/1'), link('http://www.discogs.com/release/1'))).toBe('1');
+  });
+});
+
 describe('tracksOf', () => {
   it('maps the 1958 LP’s six tracks, sides from the printed numbers', () => {
     expect(tracksOf(release)).toEqual([
