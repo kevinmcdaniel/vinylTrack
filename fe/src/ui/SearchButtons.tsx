@@ -34,7 +34,8 @@ export default function SearchButtons({ buttons }: { buttons: SearchButton[] }) 
           className={b.primary ? primaryButton : quietButton}
           // After this click's submit: a button already off isn't sent, and
           // its value is what says which source to search.
-          onClick={() => { setTimeout(() => setTapped(i), 0); }}
+          // Not when the browser will refuse the form: nothing would turn it back on.
+          onClick={(e) => { if (e.currentTarget.form?.checkValidity()) setTimeout(() => setTapped(i), 0); }}
         >
           {tapped === i ? 'Searching…' : b.label}
         </button>

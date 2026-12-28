@@ -83,6 +83,13 @@ describe('SearchButtons', () => {
     expect(get('Search Discogs').disabled).toBe(false);
   });
 
+  it('stays on when the browser refuses the form', () => {
+    render(<form><input required aria-label="Title" /><SearchButtons buttons={buttons} /></form>);
+    fireEvent.click(get('Search Discogs'));
+    act(() => { vi.runAllTimers(); });
+    expect(get('Search Discogs').disabled).toBe(false);
+  });
+
   it('is one plain button when there is one source', () => {
     renderIt([{ label: 'Search', primary: true }]);
     expect(get('Search').hasAttribute('name')).toBe(false);
