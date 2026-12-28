@@ -3,6 +3,7 @@ import FormError from './FormError';
 import MatrixRunoutField, { type MatrixSuggestion } from './MatrixRunoutField';
 import PickOrAdd from './PickOrAdd';
 import StorePicker, { type CreateStore } from './StorePicker';
+import SubmitButton from './SubmitButton';
 
 type Action = (formData: FormData) => Promise<void>;
 type Create = (name: string) => Promise<{ item: { id: string; label: string } } | { error: string }>;
@@ -10,7 +11,6 @@ type Option = { id: string; label: string };
 
 const input = 'rounded-md border border-border bg-surface px-2 py-1 text-sm text-text';
 const label = 'flex flex-col gap-1 text-sm text-text';
-const primaryButton = 'rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-text';
 const CONDITIONS = ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P'];
 
 /**
@@ -75,7 +75,7 @@ export default function CopyForm({ copy, albumId, hidden, children, physical, lo
         Notes
         <textarea name="notes" rows={2} defaultValue={copy?.notes ?? ''} className={input} />
       </label>
-      <button type="submit" className={`${primaryButton} self-start`}>{submitLabel}</button>
+      <SubmitButton pendingLabel="Saving…">{submitLabel}</SubmitButton>
     </form>
   );
 }

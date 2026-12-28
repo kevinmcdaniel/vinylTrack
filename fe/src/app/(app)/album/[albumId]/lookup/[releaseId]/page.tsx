@@ -7,11 +7,10 @@ import { formatLength, formatTracks } from '@/lib/tracks';
 import type { AlbumDetail, LookupRelease, LookupSource } from '@/lib/types';
 import { DiscogsCredit, DiscogsNotice } from '@/ui/DiscogsCredit';
 import FormError from '@/ui/FormError';
+import SubmitButton from '@/ui/SubmitButton';
 import { applyLookup } from '../actions';
 
 export const dynamic = 'force-dynamic';
-
-const primaryButton = 'rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-text';
 
 const messages = (source: LookupSource) => ({
   'nothing': 'Tick at least one field to use.',
@@ -157,7 +156,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
             </p>
           )}
           <p className="text-xs text-text-muted">Ticked artists replace the album’s artists.</p>
-          <button type="submit" className={`${primaryButton} self-start`}>Use ticked fields</button>
+          <SubmitButton pendingLabel="Saving…">Use ticked fields</SubmitButton>
         </form>
       )}
       {release.source === 'discogs' && <div className="flex flex-col gap-1"><DiscogsCredit releaseId={release.discogsReleaseId} /><DiscogsNotice /></div>}

@@ -5,6 +5,7 @@ import { ROLE_LABELS } from '@/lib/credits';
 import { yearsText } from '@/lib/members';
 import ArtistName from '@/ui/ArtistName';
 import EmptyState from '@/ui/EmptyState';
+import LinkPending from '@/ui/LinkPending';
 import { card, eyebrow, metaLine } from '@/ui/styles';
 import type { ArtistDetail, CollectionRef } from '@/lib/types';
 
@@ -88,7 +89,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ artistI
         {/* The album lookup adds a band without a kind, so only a person is ruled out (#170). */}
         {artist.musicbrainzId && artist.kind !== 'person' && (
           <Link href={`/artist/${encodeURIComponent(artist.id)}/lookup`} className="mt-2 inline-block text-sm text-primary underline">
-            Look up members on MusicBrainz
+            Look up members on MusicBrainz<LinkPending />
           </Link>
         )}
       </div>
