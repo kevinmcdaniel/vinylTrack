@@ -54,6 +54,9 @@ export type UpstreamService = {
   base: string;
   headers?: Record<string, string>;
   params?: Record<string, string>;
+  // The gap between tries when it is out of requests (503, 429), up to
+  // MAX_RETRY_WAIT_MS; RETRY_WAIT_MS unless set.
+  fullWaitMs?: number;
   // Statuses with a message of their own, never tried again.
   refusals?: Record<number, string>;
 };
@@ -123,17 +126,19 @@ export function createUpstreamClient(service: UpstreamService, deps: UpstreamDep
         }
         deps.log(id, resource, status);
       }
-      const seconds = Number(retryAfter);
-      const wait = Math.min(Math.max(Number.isFinite(seconds) ? seconds * 1000 : 0, RETRY_WAIT_MS), MAX_RETRY_WAIT_MS);
       const refused = typeof status === 'number' ? service.refusals?.[status] : undefined;
       if (refused) throw new UpstreamError(refused);
       // Out of requests is a 503 from MusicBrainz, a 429 from Discogs.
-      const full = status === 'dropped' || status === 503 || status === 429;
-      const passing = full || status >= 500;
+      const full = status === 503 || status === 429;
+      const busyNow = full || status === 'dropped';
+      const passing = busyNow || status >= 500;
+      const seconds = Number(retryAfter);
+      const gap = (full && service.fullWaitMs) || RETRY_WAIT_MS;
+      const wait = Math.min(Math.max(Number.isFinite(seconds) ? seconds * 1000 : 0, gap), MAX_RETRY_WAIT_MS);
       if (!passing || deps.now() + wait > deadline) {
         // service/lookup.ts tells the two apart: a lighter read may get past an
         // answer that fails, but not past a server that is busy.
-        throw new UpstreamError(full ? busy : unavailable);
+        throw new UpstreamError(busyNow ? busy : unavailable);
       }
       nextSlot = Math.max(nextSlot, deps.now() + wait);
     }

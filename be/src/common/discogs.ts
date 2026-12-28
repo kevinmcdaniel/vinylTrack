@@ -13,6 +13,9 @@ export const createDiscogsClient = (token: string, deps: UpstreamDeps): Upstream
     name: 'Discogs',
     base: 'https://api.discogs.com/',
     headers: { Authorization: `Discogs token=${token}` },
+    // 60 a minute over a moving window: a slot frees slowly, and a refused try
+    // may use one up. Only another user of the same token can get us here.
+    fullWaitMs: 5000,
     refusals: { 401: REFUSED, 403: REFUSED },
   }, deps);
 

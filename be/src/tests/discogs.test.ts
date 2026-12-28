@@ -46,6 +46,17 @@ describe('createDiscogsClient', () => {
     await expect(setup(Array(50).fill(429)).client.get('releases/1')).rejects.toThrow(/Discogs lookup is busy/);
   });
 
+  // Its 60 a minute is a moving window, so a slot frees slowly and a refused
+  // try may count against it: a few well apart, not MusicBrainz's every 1.2 s.
+  it('tries again 5 s apart when out of requests, and soon after a passing error', async () => {
+    const full = setup(Array(50).fill(429));
+    await expect(full.client.get('releases/1')).rejects.toThrow(/busy/);
+    expect(full.calls.map((c) => c.at)).toEqual([0, 5000, 10_000, 15_000]);
+    const passing = setup([500]);
+    await passing.client.get('releases/1');
+    expect(passing.calls.map((c) => c.at)).toEqual([0, 1200]);
+  });
+
   it('answers null for a 404', async () => {
     expect(await setup([404]).client.get('releases/1')).toBeNull();
   });
