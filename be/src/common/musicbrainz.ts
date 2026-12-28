@@ -3,11 +3,12 @@
 // MusicBrainz asks for about 1 request a second per IP and a User-Agent that
 // names the app and a contact. Every call goes through one queue that spaces
 // them. A 503 is usually MusicBrainz being out of its limit for everyone, and
-// the same overload shows as dropped connections and random 500s (#187), so all
-// three are tried again for up to MUSICBRAINZ_BUSY_MS. After that, and for any other failure, it is an
-// UpstreamError (503 to our caller). Good answers are remembered for a while,
-// so applying a match reads what its confirm screen showed. Log lines carry the resource
-// and the status or error name, never the query: it is what someone typed.
+// the same overload shows as dropped connections and random 500s (#187), so
+// all three are tried again for up to MUSICBRAINZ_BUSY_MS. After that, and for
+// any other failure, it is an UpstreamError (503 to our caller). Good answers
+// are remembered for a while, so applying a match reads what its confirm
+// screen showed. Log lines carry the resource and the status or error name,
+// never the query: it is what someone typed.
 import { getConfig } from '../config.js';
 import { UpstreamError } from './errorHandler.js';
 
@@ -19,6 +20,7 @@ export const MUSICBRAINZ_TIMEOUT_MS = 10_000;
 // far apart the tries are (longer if Retry-After says so, up to the cap). The
 // limit for everyone refills every 2 s and runs out about a second later, so
 // the gap must not be near 2 s, or every try lands on the same moment.
+// It limits when a try starts: one that then stalls adds MUSICBRAINZ_TIMEOUT_MS.
 export const MUSICBRAINZ_BUSY_MS = 15_000;
 const RETRY_WAIT_MS = 1200;
 const MAX_RETRY_WAIT_MS = 5000;
