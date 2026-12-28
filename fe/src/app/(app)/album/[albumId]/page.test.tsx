@@ -222,3 +222,27 @@ describe('/album/[id] — personnel (#168)', () => {
     expect(await render([])).not.toContain('>Personnel<');
   });
 });
+
+// #169: Discogs' terms ask for the credit wherever its data shows; and the
+// etching is a copy's, so it sits on the copy.
+describe('/album/[id] with a Discogs release', () => {
+  const page = async (over: object, query: Record<string, string> = {}) => {
+    stubAppEnv();
+    auth.mockResolvedValue({ user: { id: 'u-1' } });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+      (new URL(String(input)).pathname.endsWith('/auth/me') ? reply(200, me) : reply(200, { ...album, ...over })));
+    return renderToStaticMarkup(await AlbumPage({ params: Promise.resolve({ albumId: 'a-1' }), searchParams: Promise.resolve(query) }));
+  };
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('credits Discogs with a link to the release, and only then', async () => {
+    const out = await page({ discogsReleaseId: '1234567' }, { 'looked-up': 'discogs' });
+    expect(out).toMatch(/<a href="https:\/\/www\.discogs\.com\/release\/1234567"[^>]*>Data provided by Discogs\.<\/a>/);
+    expect(out).toContain('Updated from Discogs.');
+    expect(await page({})).not.toContain('Discogs');
+  });
+
+  it('shows a copy’s matrix / runout', async () => {
+    expect(await page({ copies: [{ ...album.copies[0], matrixRunout: 'A: XY-1' }] })).toContain('A: XY-1');
+  });
+});

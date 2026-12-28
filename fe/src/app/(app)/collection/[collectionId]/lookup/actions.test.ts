@@ -80,3 +80,10 @@ describe('chooseRelease', () => {
     expect(apiGet).not.toHaveBeenCalled();
   });
 });
+
+describe('chooseRelease from Discogs (#169)', () => {
+  it('hands add-copy the Discogs id', async () => {
+    await expect(chooseRelease(form({ collectionId: 'c1', discogsReleaseId: '1234567', labelName: '' })))
+      .rejects.toThrow('REDIRECT /collection/c1/copy/new?mode=new&discogs=1234567');
+  });
+});

@@ -61,7 +61,7 @@ Who played on an album shows under **Personnel** on its page. The band is listed
 
 To change them, use the **Credits** box on the album's **Edit** page: one line per person and job, like `Lee Morgan | performer | trumpet | A1, A2`. Leave the tracks off for the whole album. The jobs are performer, producer, engineer, composer, lyricist, arranger, conductor and other. A name has to be someone already in vinylTrack, so a typo is caught rather than saved; to add someone new, put `+` in front: `+Curtis Fuller | performer | trombone | B2`.
 
-**Look up on MusicBrainz** fills Personnel in for you: its confirm screen has a **Personnel** row saying how many people it brings and who's new. When someone has the same name as a person you already have, it asks whether they're the same (ticked); untick it if they're not, and they're added as someone new.
+Looking the album up on MusicBrainz (**Look it up online** on its Edit page) fills Personnel in for you: the confirm screen has a **Personnel** row saying how many people it brings and who's new. When someone has the same name as a person you already have, it asks whether they're the same (ticked); untick it if they're not, and they're added as someone new.
 
 ### Bands and their members
 
@@ -71,12 +71,20 @@ To fill them in, open the band's page, tap **Edit** and use the **Members** box:
 
 If the band came from MusicBrainz, its page has **Look up members on MusicBrainz**. The next screen lists who MusicBrainz says was in it and when. Someone we already have says *is our* and their name; when only the name is the same, there's a ticked box, so untick it if it's a different person. Everyone else is *name only*: they're listed on the band's page, and nobody is added as an artist. Tap **Use these members** and they replace whatever was in the **Members** box before.
 
-### Look it up on MusicBrainz
+### Look it up online
 
-Instead of typing everything in, open the album's **Edit** page and tap **Look up on MusicBrainz**. It searches with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
+Instead of typing everything in, open the album's **Edit** page and tap **Look it up online**. It searches MusicBrainz with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
 
-Pick the pressing you have from the list. The next screen shows each thing MusicBrainz has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. MusicBrainz's track list is one row: it starts ticked when the album has no tracks, and unticked when it has some, since it replaces them all. Tap **Use ticked fields** and nothing else changes.
+If there's a **Search Discogs** button, you can look there too. Discogs often knows the exact pressing, the label and the style when MusicBrainz doesn't. It doesn't bring cover pictures or who played on the record. Everything below works the same for both.
 
-Adding a copy of an album that isn't in the collection yet? Pick **New album** on **Add copy**, then tap **Look up on MusicBrainz** before filling in anything else: the form starts over when you come back. Search by catalog number, barcode, or artist and title, and pick the pressing you have. The next screen shows what MusicBrainz has; a label or artist we don't have yet starts ticked, so it's added for you. Tap **Use this release** and you're back on **Add copy** with the album filled in, tracks included. Change anything you like, fill in where the copy lives and whose it is, and tap **Add copy**.
+Pick the pressing you have from the list. The next screen shows each thing it has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. The track list is one row: it starts ticked when the album has no tracks, and unticked when it has some, since it replaces them all. Tap **Use ticked fields** and nothing else changes.
+
+Adding a copy of an album that isn't in the collection yet? Pick **New album** on **Add copy**, then tap **Look it up** before filling in anything else: the form starts over when you come back. Search by catalog number, barcode, or artist and title, and pick the pressing you have. The next screen shows what it found; a label or artist we don't have yet starts ticked, so it's added for you. Tap **Use this release** and you're back on **Add copy** with the album filled in, tracks included. Change anything you like, fill in where the copy lives and whose it is, and tap **Add copy**.
+
+### Matrix / runout
+
+The letters and numbers scratched or stamped between the last groove and the label tell one pressing from another. Type them in **Matrix / runout** on the copy, one line per side; they show on the copy's row. If the album was looked up on Discogs, the copy's **Edit** page has **See what Discogs lists**. Check it against your record, and tick **Mine says the same** to use it. Nothing is filled in until you do.
+
+vinylTrack uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. Discogs is a trademark of Zink Media, LLC.
 
 An album you don't have yet goes on the [want list](want-list.md) instead.

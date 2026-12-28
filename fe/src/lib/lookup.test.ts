@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lookupQuery, placeCredits, lookupQueryFrom, lookupRows, searchedByText } from './lookup';
+import { lookupQuery, placeCredits, lookupQueryFrom, lookupRows, searchedByText, releasePath, sourceOfRelease } from './lookup';
 import type { Album, LookupRelease } from './types';
 
 // The MusicBrainz lookup's pure halves (#16): what to search for, and which
@@ -11,7 +11,7 @@ const album = (over: Partial<Album> = {}): Album => ({
 });
 
 const release: LookupRelease = {
-  musicbrainzReleaseId: '68cf83c9-3f68-4af2-9edd-37f22d5da600',
+  source: 'musicbrainz', musicbrainzReleaseId: '68cf83c9-3f68-4af2-9edd-37f22d5da600',
   title: 'Art Blakey and The Jazz Messengers',
   artistCredit: 'Art Blakey and The Jazz Messengers',
   year: 1958,
@@ -222,5 +222,16 @@ describe('placeCredits', () => {
 
   it('refuses a track the album doesn’t have', () => {
     expect(placeCredits([1], from, [tr('A1', 'Moanin’')])).toEqual({ error: 'credits-tracks' });
+  });
+});
+
+// #169: two sources, told apart by the id alone, so no URL has to name one.
+describe('lookup sources', () => {
+  it('knows a Discogs release number from a MusicBrainz uuid', () => {
+    expect(sourceOfRelease('1234567')).toBe('discogs');
+    expect(sourceOfRelease('68cf83c9-3f68-4af2-9edd-37f22d5da600')).toBe('musicbrainz');
+    expect(sourceOfRelease('nope')).toBe('musicbrainz');
+    expect(releasePath('1234567')).toBe('/lookup/discogs/release/1234567');
+    expect(releasePath('a/b')).toBe('/lookup/musicbrainz/release/a%2Fb');
   });
 });

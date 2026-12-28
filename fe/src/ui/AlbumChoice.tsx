@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { Label } from '@/lib/types';
 import ArtistPicker from './ArtistPicker';
 import LabelPicker, { type CreateLabel } from './LabelPicker';
+import { DiscogsCredit } from './DiscogsCredit';
 import TracksField from './TracksField';
 import type { TrackText } from '@/lib/tracks';
 
@@ -19,7 +20,7 @@ const FORMATS = ['LP', '45', '78', 'CD', 'cassette', 'mp3', 'flac'];
 const DEBOUNCE_MS = 300;
 
 const describe = (a: AlbumRow) => [a.title, a.artists.join(', '), a.year].filter(Boolean).join(' · ');
-/** A new album filled in from a MusicBrainz release (#16). */
+/** A new album filled in from a lookup's release (#16, #169). */
 export type AlbumPrefill = {
   title: string;
   format: string | null;
@@ -28,7 +29,8 @@ export type AlbumPrefill = {
   artistIds: string[];
   labelId: string | null;
   catalogNumber: string | null;
-  musicbrainzReleaseId: string;
+  /** The hidden field its id goes in, and the source's name. */
+  release: { field: 'musicbrainzReleaseId' | 'discogsReleaseId'; id: string; from: string };
   barcode: string | null;
   coverImageUrl: string | null;
   credit: string;
@@ -57,9 +59,9 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
   createLabel: CreateLabel;
   searchAlbums: (q: string) => Promise<AlbumRow[]>;
   findMatches: (title: string, artistIds: string[]) => Promise<AlbumMatch[]>;
-  /** New album's fields from a MusicBrainz release, after add-copy's lookup (#16). */
+  /** New album's fields from a release, after add-copy's lookup (#16). */
   prefill?: AlbumPrefill;
-  /** Where New album's "Look up on MusicBrainz" goes. */
+  /** Where New album's "Look it up" goes. */
   lookupHref?: string;
 }) {
   const [q, setQ] = useState(query);
@@ -179,19 +181,20 @@ export default function AlbumChoice({ collectionName, mode = 'existing', query =
                 className="h-16 w-16 shrink-0 rounded-md object-cover" />
             )}
             <p className="flex flex-col">
-              <span>Filled in from MusicBrainz: {prefill.credit}.</span>
+              <span>Filled in from {prefill.release.from}: {prefill.credit}.</span>
               <span className="text-text-muted">Change anything below before adding the copy.</span>
               {lookupHref && <Link href={lookupHref} className="text-primary underline">Look up a different one</Link>}
             </p>
-            <input type="hidden" name="musicbrainzReleaseId" value={prefill.musicbrainzReleaseId} />
+            <input type="hidden" name={prefill.release.field} value={prefill.release.id} />
             {prefill.barcode && <input type="hidden" name="barcode" value={prefill.barcode} />}
             {prefill.coverImageUrl && <input type="hidden" name="coverImageUrl" value={prefill.coverImageUrl} />}
           </div>
         ) : lookupHref && (
           <p className="text-sm text-text-muted">
-            Have the record in hand? <Link href={lookupHref} className="text-primary underline">Look up on MusicBrainz</Link> by catalog number or barcode to fill this in. Do it first: the form starts over when you come back.
+            Have the record in hand? <Link href={lookupHref} className="text-primary underline">Look it up</Link> by catalog number or barcode to fill this in. Do it first: the form starts over when you come back.
           </p>
         )}
+        {prefill?.release.field === 'discogsReleaseId' && <DiscogsCredit releaseId={prefill.release.id} />}
         <label className={label}>
           Title
           <input name="albumTitle" defaultValue={prefill?.title} className={input} />

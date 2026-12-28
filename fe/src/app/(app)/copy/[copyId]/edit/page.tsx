@@ -3,9 +3,12 @@ import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
+import { releasePath } from '@/lib/lookup';
+import { lookupProblem, lookupSources } from '@/lib/lookupSearch';
 import { storeOptions } from '@/lib/stores';
-import type { AlbumDetail, Copy, Location, OwnerRow, Source } from '@/lib/types';
+import type { AlbumDetail, Copy, Location, LookupRelease, OwnerRow, Source } from '@/lib/types';
 import CopyForm from '@/ui/CopyForm';
+import type { MatrixSuggestion } from '@/ui/MatrixRunoutField';
 import { createLocationInline, createOwnerInline, createStoreInline, deleteCopy, updateCopy } from '../../actions';
 
 export const dynamic = 'force-dynamic';
@@ -21,9 +24,21 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+/** What Discogs lists as etched on this album's release (#169), read only when asked for. */
+async function readMatrix(releaseId: string): Promise<MatrixSuggestion> {
+  try {
+    const { matrixRunout } = await apiGet<LookupRelease>(releasePath(releaseId));
+    return matrixRunout ? { text: matrixRunout, releaseId } : { problem: 'Discogs lists no matrix or runout for this release.' };
+  } catch (e) {
+    if (e instanceof ApiError && e.notFound) return { problem: 'Discogs couldn’t find that release any more.' };
+    if (e instanceof ApiError && e.status === 503) return { problem: lookupProblem('discogs', e) };
+    throw e;
+  }
+}
+
 /** Move, re-attribute or delete a copy (#102). Delete sits behind its own disclosure. */
 export default async function EditCopyPage({ params, searchParams }: Props) {
-  const [{ copyId }, { error }] = await Promise.all([params, searchParams]);
+  const [{ copyId }, { error, discogs }] = await Promise.all([params, searchParams]);
   let copy: Copy;
   let album: AlbumDetail;
   try {
@@ -33,10 +48,14 @@ export default async function EditCopyPage({ params, searchParams }: Props) {
     if (e instanceof ApiError && e.notFound) notFound();
     throw e;
   }
-  const [locations, owners, stores] = await Promise.all([
+  const physical = showsPhysicalDetail(album.collection.kind);
+  const releaseId = physical ? album.discogsReleaseId : null;
+  const [locations, owners, stores, sources, matrixSuggestion] = await Promise.all([
     apiGet<Location[]>('/location', { collectionId: album.collectionId }),
     apiGet<OwnerRow[]>('/owner'),
     apiGet<Source[]>('/source'),
+    releaseId ? lookupSources() : null,
+    releaseId && discogs === '1' ? readMatrix(releaseId) : undefined,
   ]);
   const kind = album.collection.kind === 'digital' ? 'digital' : 'physical';
   return (
@@ -48,7 +67,7 @@ export default async function EditCopyPage({ params, searchParams }: Props) {
       <CopyForm
         copy={copy}
         albumId={album.id}
-        physical={showsPhysicalDetail(album.collection.kind)}
+        physical={physical}
         locations={locationOptions(locations)}
         owners={ownerOptions(owners)}
         stores={storeOptions(stores)}
@@ -59,6 +78,8 @@ export default async function EditCopyPage({ params, searchParams }: Props) {
         submitLabel="Save"
         error={typeof error === 'string' ? error : undefined}
         messages={MESSAGES}
+        matrixSuggestion={matrixSuggestion}
+        matrixHref={sources?.discogs ? `/copy/${encodeURIComponent(copy.id)}/edit?discogs=1` : undefined}
       />
       <details className="rounded-xl border border-border bg-surface px-3 py-2">
         <summary className="cursor-pointer text-sm text-primary underline">Delete copy</summary>

@@ -317,3 +317,34 @@ describe('findAlbumMatches', () => {
     expect(await findAlbumMatches('c-1', 'Blue', [])).toEqual([]);
   });
 });
+
+// #169: the etching is the copy's. Discogs' text is used only when ticked.
+describe('matrix / runout', () => {
+  const copy = { id: 'cp-1', albumId: 'a-1', locationId: 'l-1', ownerId: 'o-1' };
+  it('is sent as typed, cleared when blank, and left alone when the form has no box', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateCopy(form({ ...copy, matrixRunout: ' A: XY-1\r\nB: XY-2 ' }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.lastCall![1].matrixRunout).toBe('A: XY-1\nB: XY-2');
+    await expect(updateCopy(form({ ...copy, matrixRunout: '' }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.lastCall![1].matrixRunout).toBeNull();
+    await expect(updateCopy(form(copy))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.lastCall![1]).not.toHaveProperty('matrixRunout');
+  });
+
+  it('takes the suggestion only when it is ticked', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(updateCopy(form({ ...copy, matrixRunout: 'mine', matrixSuggested: 'theirs' }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.lastCall![1].matrixRunout).toBe('mine');
+    await expect(updateCopy(form({ ...copy, matrixRunout: '', matrixSuggested: 'theirs', useMatrix: '1' }))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.lastCall![1].matrixRunout).toBe('theirs');
+  });
+
+  it('goes out with a new copy, and a new album carries its Discogs id', async () => {
+    apiPost.mockResolvedValue({ id: 'cp-2', albumId: 'a-2' });
+    const fields = { collectionId: 'c1', albumMode: 'new', albumTitle: 'Moanin', discogsReleaseId: '1234567', locationId: 'l-1', ownerId: 'o-1', matrixRunout: 'XY-1' };
+    await expect(addCopy(form(fields))).rejects.toThrow('REDIRECT');
+    expect(apiPost.mock.lastCall![1]).toMatchObject({ matrixRunout: 'XY-1', album: { discogsReleaseId: '1234567' } });
+    apiPost.mockRejectedValue(new ApiError(406, 'x'));
+    await expect(addCopy(form(fields))).rejects.toThrow('REDIRECT /collection/c1/copy/new?error=invalid&mode=new&discogs=1234567');
+  });
+});

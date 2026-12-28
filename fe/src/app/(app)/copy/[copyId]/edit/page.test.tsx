@@ -69,3 +69,56 @@ describe('/copy/[id]/edit', () => {
     await expect(html()).rejects.toThrow('NOT_FOUND');
   });
 });
+
+// #169: what Discogs lists as etched, asked for by tapping a link, never filled in.
+describe('/copy/[id]/edit matrix / runout', () => {
+  const page = async (query: Record<string, string> = {}) => renderToStaticMarkup(await EditCopyPage({
+    params: Promise.resolve({ copyId: 'cp-1' }), searchParams: Promise.resolve(query),
+  }));
+  const routes = (discogs: () => Response, over = {}) => ({
+    '/api/copy/cp-1': () => reply(200, { ...copy, matrixRunout: 'MINE-1A' }),
+    '/api/album/a-1': () => reply(200, { ...album, discogsReleaseId: '1234567', ...over }),
+    '/api/lookup/sources': () => reply(200, { musicbrainz: true, discogs: true }),
+    '/api/lookup/discogs/release/1234567': discogs,
+  });
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('shows the copy’s own and a link to ask, without calling Discogs', async () => {
+    const asked = vi.fn(() => reply(200, {}));
+    signedIn(routes(asked));
+    const out = await page();
+    expect(out).toMatch(/<textarea name="matrixRunout"[^>]*>MINE-1A<\/textarea>/);
+    expect(out).toContain('href="/copy/cp-1/edit?discogs=1"');
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('offers what Discogs lists, credited, when asked', async () => {
+    signedIn(routes(() => reply(200, { source: 'discogs', discogsReleaseId: '1234567', matrixRunout: 'THEIRS-1A' })));
+    const out = await page({ discogs: '1' });
+    expect(out).toMatch(/<textarea name="matrixRunout"[^>]*>MINE-1A<\/textarea>/);
+    expect(out).toContain('THEIRS-1A');
+    expect(out).toContain('name="useMatrix"');
+    expect(out).toContain('Data provided by Discogs.');
+  });
+
+  it.each([
+    ['none listed', () => reply(200, { matrixRunout: null }), 'Discogs lists no matrix or runout'],
+    ['busy', () => reply(503), 'Discogs is busy right now'],
+    ['gone', () => reply(404), 'Discogs couldn’t find that release'],
+  ])('says so when it is %s, and still shows the form', async (_label, answer, message) => {
+    signedIn(routes(answer));
+    const out = await page({ discogs: '1' });
+    expect(out).toContain(message);
+    expect(out).toContain('name="matrixRunout"');
+    expect(out).not.toContain('name="useMatrix"');
+  });
+
+  it('has no link for an album with no Discogs release, and no box for a digital copy', async () => {
+    signedIn(routes(() => reply(404), { discogsReleaseId: null }));
+    expect(await page()).not.toContain('discogs=1');
+    vi.restoreAllMocks();
+    signedIn(routes(() => reply(404), { collection: { id: 'c1', name: 'MP3s', kind: 'digital' } }));
+    expect(await page()).not.toContain('matrixRunout');
+  });
+});

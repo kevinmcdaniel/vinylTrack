@@ -42,7 +42,7 @@ export default async function EditAlbumPage({ params, searchParams }: Props) {
         <Link href={`/album/${encodeURIComponent(album.id)}`} className="text-sm text-primary underline">← {album.title}</Link>
         <div className="mt-2 flex items-baseline justify-between gap-3">
           <h1 className="font-display text-lg font-semibold">Edit album</h1>
-          <Link href={`/album/${encodeURIComponent(album.id)}/lookup`} className="text-sm text-primary underline">Look up on MusicBrainz</Link>
+          <Link href={`/album/${encodeURIComponent(album.id)}/lookup`} className="text-sm text-primary underline">Look it up online</Link>
         </div>
       </div>
       <AlbumForm

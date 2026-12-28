@@ -231,3 +231,17 @@ describe('applyLookup — personnel', () => {
     expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Art Blakey', musicbrainzId: 'mb-ab' });
   });
 });
+
+describe('applyLookup from Discogs (#169)', () => {
+  const { musicbrainzReleaseId: _mb, ...fields } = incoming;
+  it('saves the Discogs id, never a MusicBrainz one, and says so', async () => {
+    apiPatch.mockResolvedValue({});
+    await expect(applyLookup(form({ ...fields, discogsReleaseId: '1234567', apply: ['genre'] })))
+      .rejects.toThrow(/^REDIRECT \/album\/a-1\?looked-up=discogs$/);
+    expect(apiPatch).toHaveBeenCalledWith('/album/a-1', { discogsReleaseId: '1234567', genre: 'Jazz' });
+  });
+
+  it('goes back to the Discogs release on a refusal', async () => {
+    await expect(applyLookup(form({ ...fields, discogsReleaseId: '1234567' }))).rejects.toThrow('REDIRECT /album/a-1/lookup/1234567?error=nothing');
+  });
+});

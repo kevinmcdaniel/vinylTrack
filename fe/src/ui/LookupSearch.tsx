@@ -1,25 +1,29 @@
 import Link from 'next/link';
-import { searchedByText, type LookupQuery } from '@/lib/lookup';
+import { discogsReleaseUrl, releaseIdOf, searchedByText, SOURCE_NAMES, type LookupQuery } from '@/lib/lookup';
 import type { LookupOutcome } from '@/lib/lookupSearch';
-import type { Label, LookupCandidate } from '@/lib/types';
+import type { Label, LookupCandidate, LookupSource, LookupSources } from '@/lib/types';
+import { DiscogsCredit, DiscogsNotice } from './DiscogsCredit';
 
 const input = 'rounded-md border border-border bg-surface px-2 py-1 text-sm text-text';
 const label = 'flex flex-col gap-1 text-sm text-text';
 const primaryButton = 'rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-text';
+const quietButton = 'rounded-md border border-border px-4 py-2 text-sm font-medium text-text';
 
 function Candidate({ base, c }: { base: string; c: LookupCandidate }) {
-  const meta = [c.date, c.country, c.format, `${c.trackCount} tracks`].filter(Boolean).join(' · ');
+  const meta = [c.date, c.country, c.format, c.trackCount === null ? null : `${c.trackCount} tracks`].filter(Boolean).join(' · ');
   return (
-    <li>
+    <li className="flex flex-col gap-1">
       <Link
-        href={`${base}/${encodeURIComponent(c.musicbrainzReleaseId)}`}
+        href={`${base}/${encodeURIComponent(releaseIdOf(c))}`}
         className="flex gap-3 rounded-xl border border-border bg-surface p-2 hover:bg-surface-2"
       >
         {/* Straight from the Cover Art Archive (#16); a release with no front
             image shows the alt text instead. next/image is off app-wide (#129). */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={c.coverThumbUrl} alt={`Cover of ${c.title}`} width={64} height={64} loading="lazy"
-          className="h-16 w-16 shrink-0 rounded-md bg-surface-2 object-cover" />
+        {c.coverThumbUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={c.coverThumbUrl} alt={`Cover of ${c.title}`} width={64} height={64} loading="lazy"
+            className="h-16 w-16 shrink-0 rounded-md bg-surface-2 object-cover" />
+        )}
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium text-text">{c.title}</span>
           <span className="truncate text-sm text-text">{c.artistCredit}</span>
@@ -29,20 +33,27 @@ function Candidate({ base, c }: { base: string; c: LookupCandidate }) {
           ))}
         </span>
       </Link>
+      {c.source === 'discogs' && (
+        <a href={discogsReleaseUrl(c.discogsReleaseId)} className="self-end text-xs text-primary underline">See it on Discogs</a>
+      )}
     </li>
   );
 }
 
 /**
- * The MusicBrainz search form and its candidates (#16), shared by an album's
+ * The search form and its candidates (#16), shared by an album's
  * lookup and a collection's (add-copy). A GET form, so it works before JS
- * loads; each candidate links to `<base>/<release id>`, the confirm screen.
+ * loads; each candidate links to `<base>/<release id>`, the confirm screen. With
+ * Discogs set up (#169) there is a button per source, each sending the same
+ * fields; without it, nothing mentions Discogs.
  */
-export default function LookupSearch({ query, labels, outcome, base }: {
+export default function LookupSearch({ query, labels, outcome, base, source, sources }: {
   query: LookupQuery;
   labels: Label[];
   outcome: LookupOutcome;
   base: string;
+  source: LookupSource;
+  sources: LookupSources;
 }) {
   return (
     <>
@@ -76,7 +87,17 @@ export default function LookupSearch({ query, labels, outcome, base }: {
           </label>
         </div>
         <p className="text-xs text-text-muted">Label and catalog number first, then barcode, then artist and title.</p>
-        <button type="submit" className={`${primaryButton} self-start`}>Search</button>
+        {sources.discogs ? (
+          <div className="flex flex-wrap gap-2">
+            {(['musicbrainz', 'discogs'] as const).map((s) => (
+              <button key={s} type="submit" name="source" value={s} className={s === source ? primaryButton : quietButton}>
+                Search {SOURCE_NAMES[s]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <button type="submit" className={`${primaryButton} self-start`}>Search</button>
+        )}
       </form>
 
       {!outcome && (
@@ -86,17 +107,18 @@ export default function LookupSearch({ query, labels, outcome, base }: {
         <p role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-text">{outcome.problem}</p>
       )}
       {outcome && 'search' in outcome && (outcome.search.candidates.length === 0 ? (
-        <p className="text-sm text-text-muted">Nothing on MusicBrainz matches. Try the title alone, or fewer words.</p>
+        <p className="text-sm text-text-muted">Nothing on {SOURCE_NAMES[source]} matches. Try the title alone, or fewer words{sources.discogs ? `, or search ${SOURCE_NAMES[source === 'discogs' ? 'musicbrainz' : 'discogs']}` : ''}.</p>
       ) : (
         <>
           <p className="text-sm text-text-muted">
-            Found {searchedByText(outcome.search.searchedBy)}. Pick the pressing you have; nothing changes until you confirm.
+            Found {searchedByText(outcome.search.searchedBy)} on {SOURCE_NAMES[source]}. Pick the pressing you have; nothing changes until you confirm.
           </p>
           <ul className="flex flex-col gap-2">
-            {outcome.search.candidates.map((c) => <Candidate key={c.musicbrainzReleaseId} base={base} c={c} />)}
+            {outcome.search.candidates.map((c) => <Candidate key={releaseIdOf(c)} base={base} c={c} />)}
           </ul>
         </>
       ))}
+      {source === 'discogs' && <div className="flex flex-col gap-1">{outcome && 'search' in outcome && outcome.search.candidates.length > 0 && <DiscogsCredit />}<DiscogsNotice /></div>}
     </>
   );
 }

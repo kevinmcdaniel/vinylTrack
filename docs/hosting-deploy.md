@@ -118,6 +118,7 @@ Done once per server; redo the install step whenever `host/libexec/` changes.
    | `turnstile_secret_key` | the **real** Turnstile widget's secret for `vinyl.<family-domain>` |
    | `google_oauth_client_secret` | from the Google OAuth client in `vinyltrack-503118` |
    | `mailer_token` | random, ≥32 chars; shared by `be` and `mailer` |
+   | `discogs_token` | a Discogs personal access token ([Developer Settings](https://www.discogs.com/settings/developers) → *Generate token*), for album lookups. **The file must exist or `be` won't start**; an empty one turns Discogs off |
    | `gmail_client_secret` | the mailer's Desktop OAuth client secret (`vinyltrack-mailer` project) |
    | `gmail_refresh_token` | written by `npm run authorize` (step 7 below) |
 

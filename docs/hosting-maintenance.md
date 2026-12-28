@@ -290,6 +290,7 @@ Check `deploy.sh status`, then `dc start fe` and sign in as the admin straight a
 | Admin SSH key (`id_ed25519_vinyl_admin`) | on a new laptop, or on suspected leak | new key → add the public half on the Mac → test `ssh vinyl-admin` → remove the old one |
 | Cloudflare Tunnel token | on suspected leak | rotate the tunnel's token in the Cloudflare Zero Trust dashboard → write it to the token file (owner `_cloudflared`, mode `600`; see [`cloudflared` daemon](#cloudflared-daemon)) → `kickstart -k` the daemon |
 | Turnstile secret | on suspected leak | rotate in the Cloudflare dashboard → `secrets/turnstile_secret_key` → restart `be` |
+| Discogs token | on suspected leak, or when lookups say Discogs refused it | generate a new one in Discogs' Developer Settings → `secrets/discogs_token` → recreate `be` with `--force-recreate` (command below, `be` in place of `mailer`) |
 | Production DB password | on suspected leak | `ALTER USER` in Postgres and `secrets/db_password` together, then restart `be`. Postgres reads the file only when it first creates the database, so changing the file alone does nothing |
 
 ### Mailer token

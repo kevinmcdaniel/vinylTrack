@@ -172,3 +172,31 @@ describe('/collection/[id]/copy/new — tracks', () => {
     expect(await html('c1', { mode: 'new', error: 'tracks-no-title', line: '3' })).toContain('Track line 3 has no title');
   });
 });
+
+describe('/collection/[id]/copy/new from a Discogs release (#169)', () => {
+  const { musicbrainzReleaseId: _mb, ...rest } = release;
+  const theirs = { ...rest, source: 'discogs', discogsReleaseId: '1234567', coverImageUrl: null, matrixRunout: 'BLP-4003-A' };
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('fills in the album and only offers the etching', async () => {
+    const fetch = signedIn();
+    const others = fetch.getMockImplementation()!;
+    fetch.mockImplementation(async (input, init) =>
+      (String(input).endsWith('/lookup/discogs/release/1234567') ? reply(200, theirs) : others(input, init)));
+    const out = await html('c1', { mode: 'new', discogs: '1234567' });
+    expect(out).toContain('Filled in from Discogs');
+    expect(out).toMatch(/<input type="hidden" name="discogsReleaseId" value="1234567"\/>/);
+    expect(out).not.toContain('name="musicbrainzReleaseId"');
+    expect(out).toMatch(/<textarea name="matrixRunout"[^>]*><\/textarea>/);
+    expect(out).toMatch(/<input type="checkbox" name="useMatrix" value="1"\/>/);
+    expect(out).toContain('BLP-4003-A');
+    expect(out).toContain('Data provided by Discogs.');
+  });
+
+  it('ignores an id that is not a release number', async () => {
+    const fetch = signedIn();
+    await html('c1', { mode: 'new', discogs: '../x' });
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('/lookup/'))).toBe(false);
+  });
+});

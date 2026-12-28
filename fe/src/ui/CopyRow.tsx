@@ -39,6 +39,7 @@ export default function CopyRow({ copy, collectionKind }: { copy: Copy; collecti
         </div>
         <div className="text-sm"><LocationPath location={copy.location} /></div>
         {acquired && <div className={`mt-1 ${metaLine}`}>{acquired}</div>}
+        {physical && copy.matrixRunout && <div className={`mt-1 whitespace-pre-line break-words ${metaLine}`}>{copy.matrixRunout}</div>}
         {copy.notes && <div className="mt-1 text-sm text-text-secondary">{copy.notes}</div>}
       </div>
       <Link

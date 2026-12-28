@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { apiPost } from '@/lib/api';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
-import { dayOf, field, priceOf } from '@/lib/formFields';
+import { dayOf, field, matrixOf, priceOf } from '@/lib/formFields';
 
 const enc = encodeURIComponent;
 
@@ -18,6 +18,7 @@ export async function markFound(formData: FormData) {
   const form = `/want/${enc(id)}/found`;
   const body: Record<string, unknown> = { locationId: field(formData, 'locationId'), ownerId: field(formData, 'ownerId') };
   for (const name of ['condition', 'notes', 'sourceId'] as const) if (field(formData, name)) body[name] = field(formData, name);
+  if (matrixOf(formData)) body.matrixRunout = matrixOf(formData);
   const [day, price] = [dayOf(formData), priceOf(formData)];
   if (day) body.dateAcquired = day;
   if (price !== null) body.price = price;

@@ -40,6 +40,8 @@ export type Album = {
   catalogNumber?: string | null;
   /** Filled by a confirmed MusicBrainz lookup (#16); barcode as printed. */
   musicbrainzReleaseId?: string | null;
+  /** The same for Discogs (#169): its release number, as text. */
+  discogsReleaseId?: string | null;
   barcode?: string | null;
 };
 
@@ -92,6 +94,8 @@ export type Copy = {
   source: Source | null;
   dateAcquired: string | null;
   price: string | null;
+  /** What's etched in this disc's run-out (#169). */
+  matrixRunout?: string | null;
   condition: string | null;
   notes: string | null;
 };
@@ -209,10 +213,18 @@ export type WorkloadHealth = {
 /** GET /api/admin/health (#90). */
 export type AdminHealth = { be: WorkloadHealth; db: WorkloadHealth; mailer: WorkloadHealth };
 
-/** GET /api/lookup/musicbrainz/search (#16): which attempt found them, and the candidates. */
+/** Where a lookup's answer came from (#169). Each names its release by its own id. */
+export type LookupSource = 'musicbrainz' | 'discogs';
+type ReleaseRef =
+  | { source: 'musicbrainz'; musicbrainzReleaseId: string; discogsReleaseId?: undefined }
+  | { source: 'discogs'; discogsReleaseId: string; musicbrainzReleaseId?: undefined };
+
+/** GET /api/lookup/sources: what this server can search. */
+export type LookupSources = Record<LookupSource, boolean>;
+
+/** GET /api/lookup/<source>/search (#16, #169): which attempt found them, and the candidates. */
 export type LookupSearchedBy = 'catalog-number' | 'barcode' | 'artist-title';
-export type LookupCandidate = {
-  musicbrainzReleaseId: string;
+export type LookupCandidate = ReleaseRef & {
   title: string;
   artistCredit: string;
   date: string | null;
@@ -220,14 +232,14 @@ export type LookupCandidate = {
   format: string | null;
   labels: { name: string; catalogNumber: string | null }[];
   barcode: string | null;
-  trackCount: number;
-  coverThumbUrl: string;
+  /** Discogs' search has no track count, and its images aren't ours to show. */
+  trackCount: number | null;
+  coverThumbUrl: string | null;
 };
 export type LookupSearch = { searchedBy: LookupSearchedBy | null; candidates: LookupCandidate[] };
 
-/** GET /api/lookup/musicbrainz/release/:id (#16): album fields, with the label and artists of ours they match, if any. */
-export type LookupRelease = {
-  musicbrainzReleaseId: string;
+/** GET /api/lookup/<source>/release/:id (#16, #169): album fields, with the label and artists of ours they match, if any. */
+export type LookupRelease = ReleaseRef & {
   title: string;
   artistCredit: string;
   year: number | null;
@@ -236,9 +248,11 @@ export type LookupRelease = {
   barcode: string | null;
   catalogNumber: string | null;
   label: { name: string; match: { id: string; name: string } | null } | null;
-  artists: { name: string; creditedAs: string; musicbrainzId: string; match: { id: string; name: string } | null }[];
+  artists: { name: string; creditedAs: string; musicbrainzId?: string; match: { id: string; name: string } | null }[];
   coverImageUrl: string | null;
-  /** MusicBrainz's track list (#167); no id or notes until saved. */
+  /** What Discogs lists as etched in the run-out (#169), one per line: a copy's, so only suggested. */
+  matrixRunout?: string | null;
+  /** The source's track list (#167); no id or notes until saved. */
   tracks: Omit<Track, 'id' | 'notes'>[];
   /**
    * Everyone credited (#168), once each, with ours: by MusicBrainz id, or a

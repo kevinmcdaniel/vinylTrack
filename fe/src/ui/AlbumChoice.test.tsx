@@ -109,7 +109,7 @@ describe('AlbumChoice', () => {
   // #16: add-copy's New album, filled in from a MusicBrainz release.
   const prefill = {
     title: 'Kind of Blue', format: 'LP', year: 1959, genre: 'Jazz', artistIds: ['ar-1'], labelId: 'l-col', catalogNumber: 'CS 8163',
-    musicbrainzReleaseId: '68cf83c9-3f68-4af2-9edd-37f22d5da600', barcode: '0777', coverImageUrl: 'https://coverartarchive.org/release/x/front-500',
+    release: { field: 'musicbrainzReleaseId' as const, id: '68cf83c9-3f68-4af2-9edd-37f22d5da600', from: 'MusicBrainz' }, barcode: '0777', coverImageUrl: 'https://coverartarchive.org/release/x/front-500',
     credit: 'Miles Davis',
     tracks: [{ disc: 1, position: 'A1', title: 'So What', lengthMs: 562000 }, { disc: 1, position: 'A2', title: 'Freddie Freeloader', lengthMs: null }],
   };
@@ -124,7 +124,7 @@ describe('AlbumChoice', () => {
     expect(fields.getAll('artistIds')).toEqual(['ar-1']);
     expect(fields.get('labelId')).toBe('l-col');
     expect(fields.get('catalogNumber')).toBe('CS 8163');
-    expect(fields.get('musicbrainzReleaseId')).toBe(prefill.musicbrainzReleaseId);
+    expect(fields.get('musicbrainzReleaseId')).toBe(prefill.release.id);
     expect(fields.get('barcode')).toBe('0777');
     expect(fields.get('coverImageUrl')).toBe(prefill.coverImageUrl);
     expect(screen.getByText(/Filled in from MusicBrainz/)).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe('AlbumChoice', () => {
 
   it('links a new album to looking it up on MusicBrainz', () => {
     renderIt({ mode: 'new', lookupHref: '/collection/c1/lookup' });
-    expect(screen.getByRole('link', { name: 'Look up on MusicBrainz' })).toHaveAttribute('href', '/collection/c1/lookup');
+    expect(screen.getByRole('link', { name: 'Look it up' })).toHaveAttribute('href', '/collection/c1/lookup');
   });
 
   it('gives a new album an empty Tracks box, or one filled from a lookup (#167)', () => {

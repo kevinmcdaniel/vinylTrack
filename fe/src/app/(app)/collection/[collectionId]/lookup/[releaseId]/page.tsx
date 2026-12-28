@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
+import { releaseField, releaseIdOf, releasePath, sourceOfRelease } from '@/lib/lookup';
+import { lookupProblem } from '@/lib/lookupSearch';
 import type { Collection, LookupRelease } from '@/lib/types';
+import { DiscogsCredit, DiscogsNotice } from '@/ui/DiscogsCredit';
 import FormError from '@/ui/FormError';
 import { chooseRelease } from '../actions';
 
@@ -22,8 +25,8 @@ type Props = {
 };
 
 /**
- * Confirm a MusicBrainz release for a new album (#16), from add-copy. Shows
- * what MusicBrainz has; a label or artist we'd have to add gets a ticked box.
+ * Confirm a release for a new album (#16, Discogs since #169), from add-copy.
+ * Shows what the source has; a label or artist we'd have to add gets a ticked box.
  * "Use this release" adds the ticked ones and opens add-copy's New album
  * filled in from the release, where anything can still be changed. A plain
  * POST form.
@@ -32,21 +35,24 @@ export default async function ConfirmNewAlbumPage({ params, searchParams }: Prop
   const [{ collectionId, releaseId }, { error }] = await Promise.all([params, searchParams]);
   let collection: Collection;
   let release: LookupRelease | null = null;
+  let problem: string | undefined;
+  const source = sourceOfRelease(releaseId);
   try {
     collection = await apiGet<Collection>(`/collection/${encodeURIComponent(collectionId)}`);
-    release = await apiGet<LookupRelease>(`/lookup/musicbrainz/release/${encodeURIComponent(releaseId)}`);
+    release = await apiGet<LookupRelease>(releasePath(releaseId));
   } catch (e) {
     if (e instanceof ApiError && (e.notFound || e.status === 406)) notFound();
     if (!(e instanceof ApiError && e.status === 503)) throw e;
+    problem = lookupProblem(source, e);
   }
-  const back = `/collection/${encodeURIComponent(collection!.id)}/lookup`;
+  const back = `/collection/${encodeURIComponent(collection!.id)}/lookup${source === 'discogs' ? '?source=discogs' : ''}`;
 
   if (!release) {
     return (
       <section className="flex flex-col gap-4">
         <Link href={back} className="text-sm text-primary underline">← Back to the search</Link>
         <p role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-text">
-          MusicBrainz is busy right now. Try again in a moment.
+          {problem}
         </p>
       </section>
     );
@@ -82,7 +88,7 @@ export default async function ConfirmNewAlbumPage({ params, searchParams }: Prop
 
       <form action={chooseRelease} className="flex flex-col gap-3">
         <input type="hidden" name="collectionId" value={collection!.id} />
-        <input type="hidden" name="musicbrainzReleaseId" value={release.musicbrainzReleaseId} />
+        <input type="hidden" name={releaseField(source)} value={releaseIdOf(release)} />
         <input type="hidden" name="labelName" value={label?.name ?? ''} />
         <ul className="flex flex-col gap-1.5 text-sm text-text">
           {label && (label.match ? (
@@ -95,10 +101,10 @@ export default async function ConfirmNewAlbumPage({ params, searchParams }: Prop
               </label>
             </li>
           ))}
-          {release.artists.map((a) => (a.match ? (
-            <li key={a.musicbrainzId}>Artist: matches {a.match.name}</li>
+          {release.artists.map((a, i) => (a.match ? (
+            <li key={i}>Artist: matches {a.match.name}</li>
           ) : (
-            <li key={a.musicbrainzId}>
+            <li key={i}>
               <label className="flex items-center gap-2">
                 <input type="checkbox" name="addArtist" value={a.name} defaultChecked />
                 Add artist {a.name}
@@ -109,6 +115,7 @@ export default async function ConfirmNewAlbumPage({ params, searchParams }: Prop
         <p className="text-xs text-text-muted">Next you’ll fill in where the copy is and whose it is. Anything above can still be changed there.</p>
         <button type="submit" className={`${primaryButton} self-start`}>Use this release</button>
       </form>
+      {release.source === 'discogs' && <div className="flex flex-col gap-1"><DiscogsCredit releaseId={release.discogsReleaseId} /><DiscogsNotice /></div>}
     </section>
   );
 }

@@ -15,6 +15,13 @@ export const priceOf = (formData: FormData, name = 'price') => {
   return field(formData, name) && Number.isFinite(n) && n >= 0 ? n : null;
 };
 
+/**
+ * A copy's matrix / runout (#169): what was typed, or what Discogs lists when
+ * its box is ticked. '' when blank or when the form has no such field.
+ */
+export const matrixOf = (formData: FormData) =>
+  field(formData, field(formData, 'useMatrix') ? 'matrixSuggested' : 'matrixRunout').replace(/\r\n/g, '\n');
+
 /** The same text box contents (tracks, credits, members), ignoring line endings, blank lines and spacing at line ends. */
 export function sameText(a: string, b: string): boolean {
   const lines = (text: string) => text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join('\n');
