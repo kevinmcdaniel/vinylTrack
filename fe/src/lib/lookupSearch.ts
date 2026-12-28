@@ -1,7 +1,7 @@
 import 'server-only';
 import { apiGet, ApiError } from './api';
-import { SOURCE_NAMES, type LookupQuery } from './lookup';
-import type { LookupSearch, LookupSource, LookupSources } from './types';
+import { releasePath, SOURCE_NAMES, type LookupQuery } from './lookup';
+import type { LookupRelease, LookupSearch, LookupSource, LookupSources } from './types';
 
 export type LookupOutcome = { search: LookupSearch } | { problem: string } | null;
 
@@ -25,9 +25,35 @@ export async function lookupSources(): Promise<LookupSources> {
   }
 }
 
-/** The source a lookup page asked for with `?source=`, when this server has it. */
-export const pickSource = (asked: string | string[] | undefined, sources: LookupSources): LookupSource =>
-  (asked === 'discogs' && sources.discogs ? 'discogs' : 'musicbrainz');
+export type LookupPick = LookupSource | 'both';
+
+/** What a lookup page asked for with `?source=`, when this server has it. */
+export const pickSource = (asked: string | string[] | undefined, sources: LookupSources): LookupPick =>
+  ((asked === 'discogs' || asked === 'both') && sources.discogs ? asked : 'musicbrainz');
+
+export type LookupResult = { source: LookupSource; outcome: LookupOutcome };
+
+/** The search in each source picked (#169), side by side: one being busy never hides the other's. */
+export function runLookupSearches(query: LookupQuery, pick: LookupPick): Promise<LookupResult[]> {
+  const sources: LookupSource[] = pick === 'both' ? ['musicbrainz', 'discogs'] : [pick];
+  return Promise.all(sources.map(async (source) => ({ source, outcome: await runLookupSearch(query, source) })));
+}
+
+/**
+ * The Discogs release a MusicBrainz one links to (#169), the same pressing.
+ * Without it the lookup goes on with MusicBrainz alone, and `problem` says why.
+ */
+export async function readLinked(release: LookupRelease): Promise<{ linked?: LookupRelease; problem?: string }> {
+  if (!release.linkedDiscogsId) return {};
+  try {
+    return { linked: await apiGet<LookupRelease>(releasePath(release.linkedDiscogsId)) };
+  } catch (error) {
+    if (!(error instanceof ApiError) || !(error.notFound || error.status === 503)) throw error;
+    console.warn('[lookup] could not read the linked Discogs release:', error.status);
+    const why = error.notFound ? 'Discogs no longer has the release MusicBrainz links to.' : lookupProblem('discogs', error);
+    return { problem: `${why} This is MusicBrainz’s alone.` };
+  }
+}
 
 /**
  * Run a search for a lookup page (#16). The BE refuses before

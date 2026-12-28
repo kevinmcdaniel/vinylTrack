@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { discogsReleaseUrl, releaseIdOf, searchedByText, SOURCE_NAMES, type LookupQuery } from '@/lib/lookup';
-import type { LookupOutcome } from '@/lib/lookupSearch';
-import type { Label, LookupCandidate, LookupSource, LookupSources } from '@/lib/types';
+import type { LookupPick, LookupResult } from '@/lib/lookupSearch';
+import type { Label, LookupCandidate, LookupSources } from '@/lib/types';
 import { DiscogsCredit, DiscogsNotice } from './DiscogsCredit';
 import LinkPending from './LinkPending';
 import SearchButtons from './SearchButtons';
@@ -41,19 +41,45 @@ function Candidate({ base, c }: { base: string; c: LookupCandidate }) {
   );
 }
 
+// One source's candidates, or why there are none. `other`: there is a source left to try.
+function Results({ base, source, outcome, other }: LookupResult & { base: string; other: boolean }) {
+  if (!outcome) return null;
+  if ('problem' in outcome) return <p role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-text">{outcome.problem}</p>;
+  const { candidates, searchedBy } = outcome.search;
+  if (candidates.length === 0) {
+    return (
+      <p className="text-sm text-text-muted">
+        Nothing on {SOURCE_NAMES[source]} matches. Try the title alone, or fewer words{other ? `, or search ${SOURCE_NAMES[source === 'discogs' ? 'musicbrainz' : 'discogs']}` : ''}.
+      </p>
+    );
+  }
+  return (
+    <section id={`on-${source}`} aria-label={`On ${SOURCE_NAMES[source]}`} className="flex flex-col gap-2">
+      <p className="text-sm text-text-muted">
+        Found {searchedByText(searchedBy)} on {SOURCE_NAMES[source]}. Pick the pressing you have; nothing changes until you confirm.
+      </p>
+      <ul className="flex flex-col gap-2">
+        {candidates.map((c) => <Candidate key={releaseIdOf(c)} base={base} c={c} />)}
+      </ul>
+      {source === 'discogs' && <DiscogsCredit />}
+    </section>
+  );
+}
+
 /**
  * The search form and its candidates (#16), shared by an album's
  * lookup and a collection's (add-copy). A GET form, so it works before JS
  * loads; each candidate links to `<base>/<release id>`, the confirm screen. With
- * Discogs set up (#169) there is a button per source, each sending the same
- * fields; without it, nothing mentions Discogs.
+ * Discogs set up (#169) there is a button per source and one for both, each
+ * sending the same fields; without it, nothing mentions Discogs.
  */
-export default function LookupSearch({ query, labels, outcome, base, source, sources }: {
+export default function LookupSearch({ query, labels, results, base, source, sources }: {
   query: LookupQuery;
   labels: Label[];
-  outcome: LookupOutcome;
+  /** Empty when there was nothing to search on. */
+  results: LookupResult[];
   base: string;
-  source: LookupSource;
+  source: LookupPick;
   sources: LookupSources;
 }) {
   return (
@@ -89,29 +115,24 @@ export default function LookupSearch({ query, labels, outcome, base, source, sou
         </div>
         <p className="text-xs text-text-muted">Label and catalog number first, then barcode, then artist and title.</p>
         <SearchButtons buttons={sources.discogs
-          ? (['musicbrainz', 'discogs'] as const).map((s) => ({ value: s, label: `Search ${SOURCE_NAMES[s]}`, primary: s === source }))
+          ? (['musicbrainz', 'discogs', 'both'] as const).map((s) => ({ value: s, label: s === 'both' ? 'Search both' : `Search ${SOURCE_NAMES[s]}`, primary: s === source }))
           : [{ label: 'Search', primary: true }]} />
       </form>
 
-      {!outcome && (
+      {results.length === 0 && (
         <p className="text-sm text-text-muted">Give a catalog number, a barcode or a title to search on.</p>
       )}
-      {outcome && 'problem' in outcome && (
-        <p role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-text">{outcome.problem}</p>
+      {results.length > 1 && (
+        <p className="flex gap-3 text-sm">
+          {results.map(({ source: s, outcome: o }) => (
+            o && 'search' in o && o.search.candidates.length > 0
+              ? <a key={s} href={`#on-${s}`} className="text-primary underline">{SOURCE_NAMES[s]} ({o.search.candidates.length})</a>
+              : <span key={s} className="text-text-muted">{SOURCE_NAMES[s]} ({o && 'problem' in o ? 'no answer' : 'none'})</span>
+          ))}
+        </p>
       )}
-      {outcome && 'search' in outcome && (outcome.search.candidates.length === 0 ? (
-        <p className="text-sm text-text-muted">Nothing on {SOURCE_NAMES[source]} matches. Try the title alone, or fewer words{sources.discogs ? `, or search ${SOURCE_NAMES[source === 'discogs' ? 'musicbrainz' : 'discogs']}` : ''}.</p>
-      ) : (
-        <>
-          <p className="text-sm text-text-muted">
-            Found {searchedByText(outcome.search.searchedBy)} on {SOURCE_NAMES[source]}. Pick the pressing you have; nothing changes until you confirm.
-          </p>
-          <ul className="flex flex-col gap-2">
-            {outcome.search.candidates.map((c) => <Candidate key={releaseIdOf(c)} base={base} c={c} />)}
-          </ul>
-        </>
-      ))}
-      {source === 'discogs' && <div className="flex flex-col gap-1">{outcome && 'search' in outcome && outcome.search.candidates.length > 0 && <DiscogsCredit />}<DiscogsNotice /></div>}
+      {results.map((r) => <Results key={r.source} base={base} {...r} other={sources.discogs && results.length === 1} />)}
+      {source !== 'musicbrainz' && <DiscogsNotice />}
     </>
   );
 }

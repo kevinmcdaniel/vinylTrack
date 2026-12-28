@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lookupQuery, placeCredits, lookupQueryFrom, lookupRows, searchedByText, releasePath, sourceOfRelease } from './lookup';
+import { lookupQuery, placeCredits, lookupQueryFrom, lookupRows, mergeRows, pickRelease, searchedByText, releasePath, sourceOfRelease } from './lookup';
 import type { Album, LookupRelease } from './types';
 
 // The MusicBrainz lookup's pure halves (#16): what to search for, and which
@@ -233,5 +233,66 @@ describe('lookup sources', () => {
     expect(sourceOfRelease('nope')).toBe('musicbrainz');
     expect(releasePath('1234567')).toBe('/lookup/discogs/release/1234567');
     expect(releasePath('a/b')).toBe('/lookup/musicbrainz/release/a%2Fb');
+  });
+});
+
+// #169: MusicBrainz and Discogs both have the release.
+describe('mergeRows', () => {
+  const { musicbrainzReleaseId: _mb, ...shared } = release;
+  const track = (title: string) => ({ disc: 1, side: 'A', position: 'A1', title, lengthMs: null });
+  const discogs = (over: Partial<LookupRelease> = {}): LookupRelease => ({
+    ...shared, source: 'discogs', discogsReleaseId: '1234567', coverImageUrl: null, ...over,
+  } as LookupRelease);
+  const row = (rows: ReturnType<typeof mergeRows>, key: string) => rows.find((r) => r.key === key);
+
+  it('offers one value where the two agree, spacing and quotes aside', () => {
+    const rows = mergeRows(album(), { ...release, title: 'Moanin’ Live' }, discogs({ title: "moanin' live", catalogNumber: 'BLP-4003' }));
+    expect(row(rows, 'title')!.options.map((o) => o.source)).toEqual(['musicbrainz']);
+    expect(row(rows, 'title')!.agreed).toBe(true);
+    expect(row(rows, 'coverImageUrl')!.agreed).toBeUndefined();
+    expect(row(rows, 'catalogNumber')!.options).toEqual([{ source: 'musicbrainz', incoming: 'BLP 4003', ticked: true }]);
+  });
+
+  it('offers both where they differ, and never picks one, blank or not', () => {
+    const rows = mergeRows(album(), release, discogs({ genre: 'Jazz / Hard Bop' }));
+    expect(row(rows, 'genre')!.options).toEqual([
+      { source: 'musicbrainz', incoming: 'Jazz', ticked: false },
+      { source: 'discogs', incoming: 'Jazz / Hard Bop', ticked: false },
+    ]);
+  });
+
+  it('offers the one that has a value when the other has none, ticked over a blank', () => {
+    const rows = mergeRows(album(), release, discogs({ barcode: '0777' }));
+    expect(row(rows, 'barcode')!.options).toEqual([{ source: 'discogs', incoming: '0777', ticked: true }]);
+    expect(row(rows, 'coverImageUrl')!.options.map((o) => o.source)).toEqual(['musicbrainz']);
+  });
+
+  it('says which one already has what the album has', () => {
+    const r = row(mergeRows(album({ year: 1958 }), release, discogs({ year: 1959 })), 'year')!;
+    expect(r).toMatchObject({ current: '1958', sameAs: 'musicbrainz', options: [{ source: 'discogs', incoming: '1959', ticked: false }] });
+    expect(row(mergeRows(album({ year: 1958 }), release, discogs()), 'year')).toBeUndefined();
+  });
+
+  it('compares track lists whole, and never calls two lots of personnel the same', () => {
+    const credit = (id: object) => [{ ...id, role: 'performer', detail: 'trumpet', creditedAs: null, track: null }] as LookupRelease['credits'];
+    const mb = { ...release, tracks: [track('Moanin')], people: [{ musicbrainzId: 'm', name: 'Lee Morgan', kind: 'person', match: null }], credits: credit({ musicbrainzId: 'm' }) } as LookupRelease;
+    const people = [{ discogsId: '1', name: 'Lee Morgan', kind: 'unknown', match: null }] as LookupRelease['people'];
+    const alike = mergeRows(album(), mb, discogs({ tracks: [track('Moanin')], people, credits: credit({ discogsId: '1' }) }));
+    expect(row(alike, 'tracks')!.options).toHaveLength(1);
+    expect(row(alike, 'credits')!.options.map((o) => o.source)).toEqual(['musicbrainz', 'discogs']);
+    expect(row(mergeRows(album(), mb, discogs({ tracks: [track('Are You Real')] })), 'tracks')!.options).toHaveLength(2);
+  });
+
+  it('keeps the usual order of fields, whichever source brings them', () => {
+    const rows = mergeRows(album(), { ...release, year: null }, discogs());
+    expect(rows.map((r) => r.key)).toEqual(['title', 'year', 'format', 'genre', 'catalogNumber', 'label', 'artists', 'coverImageUrl']);
+  });
+
+  it('pickRelease takes the named fields from Discogs, and what MusicBrainz lacks', () => {
+    const d = discogs({ genre: 'Jazz / Hard Bop', year: 1959, barcode: '0777', matrixRunout: 'BLP-4003-A' });
+    expect(pickRelease(release, d, new Set(['genre']))).toMatchObject({
+      musicbrainzReleaseId: release.musicbrainzReleaseId, genre: 'Jazz / Hard Bop', year: 1958, barcode: '0777',
+      coverImageUrl: release.coverImageUrl, matrixRunout: 'BLP-4003-A',
+    });
   });
 });

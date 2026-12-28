@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { canSearch, lookupQuery } from '@/lib/lookup';
-import { lookupSources, pickSource, runLookupSearch } from '@/lib/lookupSearch';
+import { lookupSources, pickSource, runLookupSearches } from '@/lib/lookupSearch';
 import type { AlbumDetail, Label, LookupSources } from '@/lib/types';
 import LookupSearch from '@/ui/LookupSearch';
 
@@ -36,7 +36,7 @@ export default async function LookupPage({ params, searchParams }: Props) {
 
   const q = lookupQuery(album, query);
   const source = pickSource(query.source, sources);
-  const outcome = canSearch(q) ? await runLookupSearch(q, source) : null;
+  const results = canSearch(q) ? await runLookupSearches(q, source) : [];
 
   return (
     <section className="flex flex-col gap-4">
@@ -44,7 +44,7 @@ export default async function LookupPage({ params, searchParams }: Props) {
         <Link href={`/album/${encodeURIComponent(album.id)}/edit`} className="text-sm text-primary underline">← Edit {album.title}</Link>
         <h1 className="mt-2 font-display text-lg font-semibold">Look this album up</h1>
       </div>
-      <LookupSearch query={q} labels={labels} outcome={outcome} base={`/album/${encodeURIComponent(album.id)}/lookup`} source={source} sources={sources} />
+      <LookupSearch query={q} labels={labels} results={results} base={`/album/${encodeURIComponent(album.id)}/lookup`} source={source} sources={sources} />
     </section>
   );
 }

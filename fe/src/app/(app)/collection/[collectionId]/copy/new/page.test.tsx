@@ -194,6 +194,35 @@ describe('/collection/[id]/copy/new from a Discogs release (#169)', () => {
     expect(out).toContain('Data provided by Discogs.');
   });
 
+  // Picked on a confirm screen that had both (#169).
+  const fromBoth = async (query: Record<string, string>, discogs: () => Response = () => reply(200, { ...theirs, title: 'Moanin (Mono)', genre: 'Jazz / Hard Bop' })) => {
+    releaseReply = () => reply(200, release);
+    const fetch = signedIn();
+    const others = fetch.getMockImplementation()!;
+    fetch.mockImplementation(async (input, init) => (String(input).endsWith('/lookup/discogs/release/1234567') ? discogs() : others(input, init)));
+    return html('c1', { mode: 'new', mbid: MB, discogs: '1234567', ...query });
+  };
+
+  it('fills in from both, taking only the named fields from Discogs, and keeps both ids', async () => {
+    const out = await fromBoth({ from: 'genre,nonsense' });
+    expect(out).toContain('Filled in from MusicBrainz and Discogs');
+    expect(out).toContain('name="genre" value="Jazz / Hard Bop"');
+    expect(out).toContain('name="albumTitle" value="Moanin’"');
+    expect(out).toContain(`name="musicbrainzReleaseId" value="${MB}"`);
+    expect(out).toContain('name="discogsReleaseId" value="1234567"');
+    expect(out).toContain('name="lookupFrom" value="genre"');
+    expect(out).toContain('Data provided by Discogs.');
+    expect(out).toMatch(/name="matrixLine" value="BLP-4003-A"/);
+  });
+
+  it('fills in from MusicBrainz alone when Discogs can’t answer, saying so', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const out = await fromBoth({ from: 'genre' }, () => reply(503));
+    expect(out).toContain('name="albumTitle" value="Moanin’"');
+    expect(out).toContain('Discogs is busy right now');
+    expect(out).not.toContain('name="discogsReleaseId"');
+  });
+
   it('ignores an id that is not a release number', async () => {
     const fetch = signedIn();
     await html('c1', { mode: 'new', discogs: '../x' });

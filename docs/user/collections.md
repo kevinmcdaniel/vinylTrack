@@ -75,9 +75,11 @@ If the band came from MusicBrainz, its page has **Look up members on MusicBrainz
 
 Instead of typing everything in, open the album's **Edit** page and tap **Look it up online**. It searches MusicBrainz with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
 
-If there's a **Search Discogs** button, you can look there too. Discogs often knows the exact pressing, the label and the style when MusicBrainz doesn't. It doesn't bring cover pictures. Everything below works the same for both.
+If there's a **Search Discogs** button, you can look there too, or in both at once with **Search both**. Discogs often knows the exact pressing, the label and the style when MusicBrainz doesn't. It doesn't bring cover pictures. Everything below works the same for both.
 
 Pick the pressing you have from the list. The next screen shows each thing it has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. The track list is one row: it starts ticked when the album has no tracks, and unticked when it has some, since it replaces them all. Tap **Use ticked fields** and nothing else changes.
+
+Often MusicBrainz knows which Discogs page is the same pressing. Then the next screen shows both. Where they say the same thing there's one box to tick, as above. Where they differ, like *Jazz* and *Jazz / Hard Bop*, pick the one you want; until you do, the album keeps what it has. Tracks and personnel each come whole from one or the other, never mixed. Tap **Use these** when you're done. When you're adding a copy of a new album, MusicBrainz's answers start picked instead.
 
 Adding a copy of an album that isn't in the collection yet? Pick **New album** on **Add copy**, then tap **Look it up** before filling in anything else: the form starts over when you come back. Search by catalog number, barcode, or artist and title, and pick the pressing you have. The next screen shows what it found; a label or artist we don't have yet starts ticked, so it's added for you. Tap **Use this release** and you're back on **Add copy** with the album filled in, tracks included. Change anything you like, fill in where the copy lives and whose it is, and tap **Add copy**.
 

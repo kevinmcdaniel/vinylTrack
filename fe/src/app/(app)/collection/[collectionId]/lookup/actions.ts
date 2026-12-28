@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation';
 import { apiGet, apiPost } from '@/lib/api';
+import { LOOKUP_FIELDS } from '@/lib/lookup';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
 
 const enc = encodeURIComponent;
@@ -17,17 +18,21 @@ const field = (formData: FormData, name: string) => {
  * reads the release again and now finds them by name. A label someone added
  * meanwhile (409) is what was wanted, so that carries on. Nothing about the
  * album or copy is written here: add-copy does that when the copy is saved.
+ * When both sources have it (#169), the label and artists are the picked
+ * source's, and `from` tells add-copy which fields to take from Discogs.
  */
 export async function chooseRelease(formData: FormData) {
   const collectionId = field(formData, 'collectionId');
   const discogsId = field(formData, 'discogsReleaseId');
-  const releaseId = discogsId || field(formData, 'musicbrainzReleaseId');
-  const labelName = field(formData, 'labelName');
-  const artistNames = formData.getAll('addArtist').map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean);
+  const mbId = field(formData, 'musicbrainzReleaseId');
+  const fromDiscogs = mbId && discogsId ? LOOKUP_FIELDS.filter((key) => formData.get(`from_${key}`) === 'discogs') : [];
+  const prefix = (key: 'label' | 'artists') => (fromDiscogs.includes(key) ? 'dc_' : '');
+  const labelName = field(formData, `${prefix('label')}labelName`);
+  const artistNames = formData.getAll(`${prefix('artists')}addArtist`).map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean);
 
   let code: ActionErrorCode | undefined;
   try {
-    if (formData.get('addLabel') && labelName) {
+    if (formData.get(`${prefix('label')}addLabel`) && labelName) {
       try {
         await apiPost('/label', { name: labelName });
       } catch (error) {
@@ -48,6 +53,6 @@ export async function chooseRelease(formData: FormData) {
     code = actionErrorCode(error);
   }
   redirect(code
-    ? `/collection/${enc(collectionId)}/lookup/${enc(releaseId)}?error=${code}`
-    : `/collection/${enc(collectionId)}/copy/new?mode=new&${discogsId ? 'discogs' : 'mbid'}=${enc(releaseId)}`);
+    ? `/collection/${enc(collectionId)}/lookup/${enc(mbId || discogsId)}?error=${code}`
+    : `/collection/${enc(collectionId)}/copy/new?mode=new${mbId ? `&mbid=${enc(mbId)}` : ''}${discogsId ? `&discogs=${enc(discogsId)}` : ''}${fromDiscogs.length ? `&from=${fromDiscogs.join(',')}` : ''}`);
 }

@@ -87,3 +87,31 @@ describe('chooseRelease from Discogs (#169)', () => {
       .rejects.toThrow('REDIRECT /collection/c1/copy/new?mode=new&discogs=1234567');
   });
 });
+
+// Both sources have the release (#169): the picks ride along to add-copy.
+describe('chooseRelease from both', () => {
+  const both = { ...base, discogsReleaseId: '1234567', dc_labelName: 'Blue Note Records' };
+  const next = `${NEXT}&discogs=1234567`;
+
+  it('names the fields to take from Discogs, and only those', async () => {
+    await expect(chooseRelease(form({ ...both, from_genre: 'discogs', from_year: 'musicbrainz', from_tracks: 'discogs', from_nope: 'discogs' })))
+      .rejects.toThrow(new RegExp(`${next.replaceAll('?', '\\?')}&from=genre,tracks$`));
+  });
+
+  it('adds nothing to the URL when Discogs wasn’t picked for anything', async () => {
+    await expect(chooseRelease(form(both))).rejects.toThrow(new RegExp(`${next.replaceAll('?', '\\?')}$`));
+  });
+
+  it('adds the label and artists of the one picked', async () => {
+    apiPost.mockResolvedValue({ id: 'x' });
+    await expect(chooseRelease(form({
+      ...both, addLabel: '1', addArtist: 'Art Blakey & The Jazz Messengers', dc_addLabel: '1', dc_addArtist: 'Art Blakey', from_label: 'discogs', from_artists: 'discogs',
+    }))).rejects.toThrow(/&from=label,artists$/);
+    expect(apiPost.mock.calls).toEqual([['/label', { name: 'Blue Note Records' }], ['/artist', { name: 'Art Blakey' }]]);
+  });
+
+  it('goes back to the MusicBrainz release on a refusal', async () => {
+    apiPost.mockRejectedValueOnce(new ApiError(406, 'bad'));
+    await expect(chooseRelease(form({ ...both, addLabel: '1' }))).rejects.toThrow(`REDIRECT /collection/c1/lookup/${MB}?error=invalid`);
+  });
+});

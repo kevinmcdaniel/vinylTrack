@@ -196,3 +196,58 @@ describe('/album/[id]/lookup/[releaseId] from Discogs (#169)', () => {
     expect(await page({ ...credited, creditsLeftOut: 2 })).toContain('2 credits name tracks Discogs doesn’t list here, so those tracks were left out.');
   });
 });
+
+describe('/album/[id]/lookup/[releaseId] when MusicBrainz links Discogs (#169)', () => {
+  const { musicbrainzReleaseId: _mb, ...rest } = release;
+  const theirs = { ...rest, source: 'discogs', discogsReleaseId: '1234567', genre: 'Jazz / Hard Bop', barcode: '0777', coverImageUrl: null };
+  const page = async (discogs: () => Response = () => reply(200, theirs)) => {
+    auth.mockResolvedValue({ user: { id: 'u-1' } });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/auth/me')) return reply(200, me);
+      if (path.endsWith('/album/a-1')) return reply(200, album);
+      if (path.endsWith(`/lookup/musicbrainz/release/${MB}`)) return reply(200, { ...release, source: 'musicbrainz', linkedDiscogsId: '1234567' });
+      if (path.endsWith('/lookup/discogs/release/1234567')) return discogs();
+      return reply(404);
+    });
+    return html();
+  };
+  beforeEach(() => { stubAppEnv(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('shows both values with a radio where they differ, starting on neither', async () => {
+    const out = await page();
+    expect(out).toMatch(/<input type="radio" name="from_genre" checked="" value=""\/>/);
+    expect(out).toMatch(/<input type="radio" name="from_genre" value="musicbrainz"\/>/);
+    expect(out).toMatch(/<input type="radio" name="from_genre" value="discogs"\/>/);
+    expect(out).toContain('Leave blank');
+  });
+
+  it('keeps a tick box where there is one value, naming where it is from', async () => {
+    const out = await page();
+    expect(out).toMatch(/<input type="checkbox" name="from_barcode" checked="" value="discogs"\/>/);
+    expect(out).toMatch(/<input type="checkbox" name="from_year" checked="" value="musicbrainz"\/>/);
+    expect(out).toMatch(/<input type="checkbox" name="from_title" value="musicbrainz"\/>/);
+  });
+
+  it('says when both sources have the same', async () => {
+    expect((await page()).replace(/<[^>]+>/g, '|')).toMatch(/Both\|+1958/);
+  });
+
+  it('carries both ids and both sets of values, and credits Discogs', async () => {
+    const out = await page();
+    expect(out).toContain(`name="musicbrainzReleaseId" value="${MB}"`);
+    expect(out).toContain('name="discogsReleaseId" value="1234567"');
+    expect(out).toContain('name="in_genre" value="Jazz"');
+    expect(out).toContain('name="dc_genre" value="Jazz / Hard Bop"');
+    expect(out).toContain('Data provided by Discogs.');
+  });
+
+  it.each([[503, 'Discogs is busy right now'], [404, 'Discogs no longer has']])('goes on with MusicBrainz alone on a %i from Discogs, saying so', async (status, line) => {
+    const out = await page(() => reply(status));
+    expect(out).toContain(line);
+    expect(out).toMatch(/name="apply" checked="" value="year"/);
+    expect(out).not.toContain('name="discogsReleaseId"');
+    expect(console.warn).toHaveBeenCalled();
+  });
+});

@@ -265,6 +265,8 @@ export type LookupRelease = ReleaseRef & {
   credits: (PersonRef & { role: CreditRole; detail: string | null; creditedAs: string | null; track: number | null })[];
   /** The full read failed and the release came without personnel (#168). */
   personnelSkipped?: boolean;
+  /** The same pressing on Discogs, when MusicBrainz links one and the server can read it (#169). */
+  linkedDiscogsId?: string | null;
   /** Discogs' credits that named a track its own list lacks (#169): those tracks were left out. */
   creditsLeftOut?: number;
 };

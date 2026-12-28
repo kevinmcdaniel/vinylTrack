@@ -51,7 +51,9 @@ export function lookupQuery(album: Album, params: Params): LookupQuery {
 
 export const canSearch = (q: LookupQuery) => !!(q.catalogNumber || q.barcode || q.title);
 
-export type LookupField = 'title' | 'year' | 'format' | 'genre' | 'barcode' | 'catalogNumber' | 'label' | 'artists' | 'coverImageUrl' | 'tracks' | 'credits';
+/** In the order the confirm screens list them. */
+export const LOOKUP_FIELDS = ['title', 'year', 'format', 'genre', 'barcode', 'catalogNumber', 'label', 'artists', 'coverImageUrl', 'tracks', 'credits'] as const;
+export type LookupField = (typeof LOOKUP_FIELDS)[number];
 export type LookupRow = { key: LookupField; name: string; current: string; incoming: string; ticked: boolean; note?: string };
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -125,6 +127,71 @@ export function lookupRows(album: Album & { tracks?: Track[]; credits?: Credit[]
     });
   }
   return rows;
+}
+
+export type LookupOption = { source: LookupSource; incoming: string; ticked: boolean; note?: string };
+export type MergedRow = {
+  key: LookupField; name: string; current: string; options: LookupOption[];
+  /** The source that has what the album has, when only the other differs. */
+  sameAs?: LookupSource;
+  /** Both sources have the one value offered. */
+  agreed?: true;
+};
+
+const has = (release: LookupRelease, key: LookupField) => {
+  const value = release[key];
+  return Array.isArray(value) ? value.length > 0 : !!value;
+};
+const trackText = (release: LookupRelease) => formatTracks(release.tracks.map((t) => ({ ...t, notes: null })));
+// Straight and curly quotes, and a catalog number's or barcode's spacing, are not a disagreement.
+const plain = (value: string) => value.trim().toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
+const agree = (key: LookupField, a: LookupRow, b: LookupRow, mb: LookupRelease, discogs: LookupRelease) => {
+  // Each source's people carry its own ids, so one lot is never the other.
+  if (key === 'credits') return false;
+  if (key === 'tracks') return trackText(mb) === trackText(discogs);
+  if (key === 'catalogNumber' || key === 'barcode') return a.incoming.replace(/[\s-]/g, '').toLowerCase() === b.incoming.replace(/[\s-]/g, '').toLowerCase();
+  return plain(a.incoming) === plain(b.incoming);
+};
+
+/**
+ * `lookupRows` for a release both sources have (#169). Where they agree, or
+ * only one has a value, that is one option, ticked as usual. Where they differ
+ * there are two and neither is ticked: whose wins is always the user's call.
+ */
+export function mergeRows(album: Album & { tracks?: Track[]; credits?: Credit[] }, mb: LookupRelease, discogs: LookupRelease): MergedRow[] {
+  const theirs = { musicbrainz: lookupRows(album, mb), discogs: lookupRows(album, discogs) };
+  return LOOKUP_FIELDS.flatMap((key): MergedRow[] => {
+    const a = theirs.musicbrainz.find((r) => r.key === key);
+    const b = theirs.discogs.find((r) => r.key === key);
+    const row = a ?? b;
+    if (!row) return [];
+    const option = (source: LookupSource, r: LookupRow, ticked = r.ticked): LookupOption =>
+      ({ source, incoming: r.incoming, ticked, ...(r.note ? { note: r.note } : {}) });
+    const base = { key, name: row.name, current: row.current };
+    if (a && b && !agree(key, a, b, mb, discogs)) return [{ ...base, options: [option('musicbrainz', a, false), option('discogs', b, false)] }];
+    if (a) return [{ ...base, options: [option('musicbrainz', a)], ...(b ? { agreed: true as const } : {}), ...(!b && has(discogs, key) ? { sameAs: 'discogs' } : {}) }];
+    return [{ ...base, options: [option('discogs', b!)], ...(has(mb, key) ? { sameAs: 'musicbrainz' } : {}) }];
+  });
+}
+
+/** `?from=genre,tracks`: the fields to take from Discogs, unknown names dropped. */
+export const parseFrom = (from: string): Set<LookupField> => {
+  const asked = from.split(',');
+  return new Set(LOOKUP_FIELDS.filter((key) => asked.includes(key)));
+};
+
+/**
+ * One release out of two for add-copy (#169): MusicBrainz's, with the fields
+ * the user picked from Discogs and any MusicBrainz has nothing for.
+ */
+export function pickRelease(mb: LookupRelease, discogs: LookupRelease, fromDiscogs: Set<LookupField>): LookupRelease {
+  const of = <K extends LookupField>(key: K): LookupRelease[K] => (fromDiscogs.has(key) || !has(mb, key) ? discogs : mb)[key];
+  return {
+    ...mb,
+    title: of('title'), year: of('year'), format: of('format'), genre: of('genre'), barcode: of('barcode'),
+    catalogNumber: of('catalogNumber'), label: of('label'), artists: of('artists'), tracks: of('tracks'),
+    matrixRunout: discogs.matrixRunout,
+  };
 }
 
 // The album's credits and the release's, as name + role + detail + disc +

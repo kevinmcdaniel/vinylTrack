@@ -109,8 +109,9 @@ export async function addCopy(formData: FormData) {
   // A new album filled in from a lookup (#16, #169) reopens filled in, so a refusal doesn't lose the lookup.
   const mbid = isNew ? field(formData, 'musicbrainzReleaseId') : '';
   const discogsId = isNew ? field(formData, 'discogsReleaseId') : '';
+  const from = isNew ? field(formData, 'lookupFrom') : '';
   const back = (code: string) =>
-    `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}${mbid ? `&mbid=${enc(mbid)}` : ''}${discogsId ? `&discogs=${enc(discogsId)}` : ''}`;
+    `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}${mbid ? `&mbid=${enc(mbid)}` : ''}${discogsId ? `&discogs=${enc(discogsId)}` : ''}${from ? `&from=${enc(from)}` : ''}`;
   let album: Record<string, unknown> | undefined;
   if (isNew) {
     const title = field(formData, 'albumTitle');
