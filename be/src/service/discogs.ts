@@ -5,6 +5,7 @@
 // match keeps them; its images are not, so none is ever passed on.
 import { prisma } from '../database.js';
 import { NotFoundError } from '../common/errorHandler.js';
+import { catalogKey } from '../common/catalog.js';
 import { MAX_TRACKS } from '../common/fields.js';
 import { discogs } from '../common/discogs.js';
 import { blankToNull, insensitive, sameName, searchInOrder, type Row, type SearchedBy, type SearchInput } from './lookup.js';
@@ -24,7 +25,7 @@ export type DiscogsRelease = {
   year?: number;
   artists?: { name: string; anv?: string; join?: string }[];
   labels?: { name: string; catno?: string }[];
-  formats?: { name: string; descriptions?: string[] }[];
+  formats?: { name: string; qty?: string; descriptions?: string[] }[];
   genres?: string[];
   styles?: string[];
   identifiers?: { type: string; value: string; description?: string }[];
@@ -35,6 +36,19 @@ export type DiscogsRelease = {
 const plainName = (name: string) => name.replace(/\s\(\d+\)$/, '').trim();
 // Discogs writes `none` for a release with no catalog number.
 const catalogNumberOf = (value: string | undefined) => (value?.trim().toLowerCase() === 'none' ? null : blankToNull(value));
+
+// A release can list its number twice, short and as printed: `4003`, then
+// `BLP 4003`. The fullest form of the first, on the same label, is the one kept.
+const fullestNumber = (labels: DiscogsRelease['labels'] = []) => {
+  const [first, ...rest] = labels;
+  const number = catalogNumberOf(first?.catno);
+  if (!first || !number) return null;
+  const key = (n: string) => catalogKey(n) ?? '';
+  return rest
+    .filter((l) => sameName(l.name, first.name))
+    .map((l) => catalogNumberOf(l.catno) ?? '')
+    .reduce((best, n) => (key(n) !== key(best) && key(n).endsWith(key(best)) ? n : best), number);
+};
 
 // A search result's title is `Artist - Title`, its artists marked `*` when
 // credited under another name.
@@ -60,9 +74,12 @@ export const toDiscogsCandidate = (result: DiscogsResult) => {
 };
 export type DiscogsCandidate = ReturnType<typeof toDiscogsCandidate>;
 
+// What Discogs calls the box, beside what's in it.
+const CONTAINER = /^(box set|all media)$/i;
+
 // Our format vocabulary, as albumFormat does for MusicBrainz.
 export const discogsFormat = (formats: DiscogsRelease['formats'] = []): string | null => {
-  const format = formats.find((f) => !/^(box set|all media)$/i.test(f.name)) ?? formats[0];
+  const format = formats.find((f) => !CONTAINER.test(f.name)) ?? formats[0];
   if (!format) return null;
   const has = (text: string) => (format.descriptions ?? []).some((d) => d.toLowerCase() === text);
   switch (format.name.toLowerCase()) {
@@ -83,12 +100,13 @@ const lengthOf = (duration: string | undefined) => {
   return parts ? ((Number(parts[1] ?? 0) * 60 + Number(parts[2])) * 60 + Number(parts[3])) * 1000 : null;
 };
 
-// `A1`, `3`, `A`, or with the disc in front: `2-3`, `CD2-11`. A position the
+// `A1`, `3`, `A`, or with the disc in front: `2-3`, `CD2-11`, or
+// `2.3` in a set of several (elsewhere a dot can mean a part). A position the
 // track-list text can't read back (`B1a`, `DVD`) is left out rather than
 // ending up in the title; its side is kept.
-const placeOf = (raw: string | undefined) => {
+const placeOf = (raw: string | undefined, manyDiscs: boolean) => {
   const text = raw?.trim() ?? '';
-  const onDisc = text.match(/^(?:cd|lp)?(\d{1,2})-(.+)$/i);
+  const onDisc = text.match(manyDiscs ? /^(?:cd|lp)?(\d{1,2})[-.](.+)$/i : /^(?:cd|lp)?(\d{1,2})-(.+)$/i);
   const rest = onDisc ? onDisc[2]! : text;
   return {
     disc: Math.max(1, Number(onDisc?.[1] ?? 1)),
@@ -99,8 +117,9 @@ const placeOf = (raw: string | undefined) => {
 
 // The track list: headings go, and an index (a suite) becomes its parts,
 // unless the index itself is what has the position.
-export const discogsTracks = (list: DiscogsTrack[] = []) => {
-  const track = (t: DiscogsTrack, within = '') => ({ ...placeOf(t.position), title: `${within}${t.title.trim()}`, lengthMs: lengthOf(t.duration) });
+export const discogsTracks = (list: DiscogsTrack[] = [], formats: DiscogsRelease['formats'] = []) => {
+  const manyDiscs = formats.some((f) => !CONTAINER.test(f.name) && Number(f.qty) > 1);
+  const track = (t: DiscogsTrack, within = '') => ({ ...placeOf(t.position, manyDiscs), title: `${within}${t.title.trim()}`, lengthMs: lengthOf(t.duration) });
   return list
     .flatMap((t) => {
       if (t.type_ === 'heading' || !t.title?.trim()) return [];
@@ -136,7 +155,7 @@ export const toDiscogsFields = (release: DiscogsRelease, labels: Row[], artists:
     format: discogsFormat(release.formats),
     genre: [...new Set([...(release.genres ?? []), ...(release.styles ?? [])])].join(' / ') || null,
     barcode: blankToNull(release.identifiers?.find((i) => i.type === 'Barcode')?.value),
-    catalogNumber: catalogNumberOf(firstLabel?.catno),
+    catalogNumber: fullestNumber(release.labels),
     label: labelName ? { name: labelName, match: labels.find((l) => sameName(l.name, labelName)) ?? null } : null,
     artists: (release.artists ?? []).map((a) => {
       const name = plainName(a.name);
@@ -144,7 +163,7 @@ export const toDiscogsFields = (release: DiscogsRelease, labels: Row[], artists:
       return { name, creditedAs, match: artists.find((ours) => sameName(ours.name, name) || sameName(ours.name, creditedAs)) ?? null };
     }),
     coverImageUrl: null,
-    tracks: discogsTracks(release.tracklist),
+    tracks: discogsTracks(release.tracklist, release.formats),
     matrixRunout: matrixRunoutOf(release),
     // Who played on it isn't read from Discogs yet (#169).
     people: [],

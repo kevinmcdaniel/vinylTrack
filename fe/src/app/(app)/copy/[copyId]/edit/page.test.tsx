@@ -94,11 +94,13 @@ describe('/copy/[id]/edit matrix / runout', () => {
   });
 
   it('offers what Discogs lists, credited, when asked', async () => {
-    signedIn(routes(() => reply(200, { source: 'discogs', discogsReleaseId: '1234567', matrixRunout: 'THEIRS-1A' })));
+    signedIn(routes(() => reply(200, { source: 'discogs', discogsReleaseId: '1234567', matrixRunout: 'Side A: THEIRS-1A\nSide B: THEIRS-1B' })));
     const out = await page({ discogs: '1' });
     expect(out).toMatch(/<textarea name="matrixRunout"[^>]*>MINE-1A<\/textarea>/);
     expect(out).toContain('THEIRS-1A');
-    expect(out).toContain('name="useMatrix"');
+    // A box per line: Discogs often lists several variants, and a copy is one.
+    expect(out).toMatch(/name="matrixLine" value="Side A: THEIRS-1A"\/>/);
+    expect(out).toMatch(/name="matrixLine" value="Side B: THEIRS-1B"\/>/);
     expect(out).toContain('Data provided by Discogs.');
   });
 
@@ -111,7 +113,7 @@ describe('/copy/[id]/edit matrix / runout', () => {
     const out = await page({ discogs: '1' });
     expect(out).toContain(message);
     expect(out).toContain('name="matrixRunout"');
-    expect(out).not.toContain('name="useMatrix"');
+    expect(out).not.toContain('name="matrixLine"');
   });
 
   it('has no link for an album with no Discogs release, and no box for a digital copy', async () => {

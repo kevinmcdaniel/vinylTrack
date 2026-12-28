@@ -37,6 +37,16 @@ describe('toDiscogsFields', () => {
     });
   });
 
+  // As release 27372600 lists them: the label's number, then the one printed.
+  it('takes the fullest form of the first catalog number, on the same label', () => {
+    const of = (...labels: [string, string][]) =>
+      toDiscogsFields({ id: 1, title: 't', labels: labels.map(([name, catno]) => ({ name, catno })) }, [], []).catalogNumber;
+    expect(of(['Blue Note', '4003'], ['Blue Note', 'BLP 4003'])).toBe('BLP 4003');
+    expect(of(['Blue Note', 'BLP-4003'], ['Blue Note', 'BLP 4003'])).toBe('BLP-4003');
+    expect(of(['EMI', 'CDNOW 1'], ['Virgin', 'X CDNOW 1'], ['EMI', '50999 2 36511 2 8'])).toBe('CDNOW 1');
+    expect(of(['EMI', 'none'], ['EMI', 'none yet'])).toBeNull();
+  });
+
   it('drops the number Discogs adds to a shared name, and matches either name', () => {
     expect(fields.artists).toEqual([
       { name: 'Art Blakey', creditedAs: 'Art Blakey', match: null },
@@ -116,6 +126,14 @@ describe('discogsTracks', () => {
     ['0-1', { disc: 1, side: null, position: '1' }],
   ])('reads position %j', (position, expected) => {
     expect(at(position)).toMatchObject(expected);
+  });
+
+  // As release 4892644 (a four-CD box) numbers them.
+  it('reads `2.3` as disc 2 only when there is more than one disc', () => {
+    const list = [{ position: '2.3', type_: 'track', title: 't' }];
+    expect(discogsTracks(list, [{ name: 'CD', qty: '4' }, { name: 'Box Set', qty: '1' }])).toMatchObject([{ disc: 2, position: '3' }]);
+    expect(discogsTracks(list, [{ name: 'CD', qty: '1' }, { name: 'Box Set', qty: '1' }])).toMatchObject([{ disc: 1, position: null }]);
+    expect(discogsTracks(list)).toMatchObject([{ disc: 1, position: null }]);
   });
 
   it('keeps discs together in order and stops at 200', () => {

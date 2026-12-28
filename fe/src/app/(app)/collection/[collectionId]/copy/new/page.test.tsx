@@ -189,7 +189,7 @@ describe('/collection/[id]/copy/new from a Discogs release (#169)', () => {
     expect(out).toMatch(/<input type="hidden" name="discogsReleaseId" value="1234567"\/>/);
     expect(out).not.toContain('name="musicbrainzReleaseId"');
     expect(out).toMatch(/<textarea name="matrixRunout"[^>]*><\/textarea>/);
-    expect(out).toMatch(/<input type="checkbox" name="useMatrix" value="1"\/>/);
+    expect(out).toMatch(/<input type="checkbox"[^>]* name="matrixLine" value="BLP-4003-A"\/>/);
     expect(out).toContain('BLP-4003-A');
     expect(out).toContain('Data provided by Discogs.');
   });

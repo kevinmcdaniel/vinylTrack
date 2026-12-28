@@ -16,11 +16,15 @@ export const priceOf = (formData: FormData, name = 'price') => {
 };
 
 /**
- * A copy's matrix / runout (#169): what was typed, or what Discogs lists when
- * its box is ticked. '' when blank or when the form has no such field.
+ * A copy's matrix / runout (#169): what was typed, then each of Discogs'
+ * lines that was ticked and isn't there yet. '' when blank or when the form has no such field.
  */
-export const matrixOf = (formData: FormData) =>
-  field(formData, field(formData, 'useMatrix') ? 'matrixSuggested' : 'matrixRunout').replace(/\r\n/g, '\n');
+export function matrixOf(formData: FormData): string {
+  const typed = field(formData, 'matrixRunout').replace(/\r\n/g, '\n');
+  const have = typed.split('\n').map((l) => l.trim());
+  const ticked = formData.getAll('matrixLine').map((l) => String(l).trim()).filter((l) => l && !have.includes(l));
+  return [typed, ...ticked].filter(Boolean).join('\n');
+}
 
 /** The same text box contents (tracks, credits, members), ignoring line endings, blank lines and spacing at line ends. */
 export function sameText(a: string, b: string): boolean {

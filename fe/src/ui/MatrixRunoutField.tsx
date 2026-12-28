@@ -6,8 +6,8 @@ export type MatrixSuggestion = { text: string; releaseId: string } | { problem: 
 
 /**
  * What's etched in this copy's run-out (#169). Discogs' list is only offered:
- * two copies of one edition can differ, so it is saved when someone ticks that
- * theirs says the same, never filled in for them.
+ * it often covers several pressings, so each line is saved only when someone
+ * ticks that theirs has it, never filled in for them.
  */
 export default function MatrixRunoutField({ value, suggestion, askHref }: {
   value?: string | null;
@@ -26,13 +26,13 @@ export default function MatrixRunoutField({ value, suggestion, askHref }: {
       {suggestion && 'problem' in suggestion && <p className="text-sm text-text-muted">{suggestion.problem}</p>}
       {suggestion && 'text' in suggestion && (
         <div className="flex flex-col gap-2 rounded-lg bg-surface-2 p-2 text-sm text-text">
-          <p>Discogs lists:</p>
-          <p className="whitespace-pre-line break-words font-mono text-xs">{suggestion.text}</p>
-          <input type="hidden" name="matrixSuggested" value={suggestion.text} />
-          <label className="flex items-center gap-2">
-            <input type="checkbox" name="useMatrix" value="1" />
-            Mine says the same: use this
-          </label>
+          <p>Discogs lists these, sometimes for several pressings. Tick the ones on your copy:</p>
+          {[...new Set(suggestion.text.split('\n'))].map((line) => (
+            <label key={line} className="flex items-start gap-2">
+              <input type="checkbox" name="matrixLine" value={line} className="mt-0.5 shrink-0" />
+              <span className="min-w-0 break-words font-mono text-xs">{line}</span>
+            </label>
+          ))}
           <DiscogsCredit releaseId={suggestion.releaseId} />
         </div>
       )}

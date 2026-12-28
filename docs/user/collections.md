@@ -83,7 +83,7 @@ Adding a copy of an album that isn't in the collection yet? Pick **New album** o
 
 ### Matrix / runout
 
-The letters and numbers scratched or stamped between the last groove and the label tell one pressing from another. Type them in **Matrix / runout** on the copy, one line per side; they show on the copy's row. If the album was looked up on Discogs, the copy's **Edit** page has **See what Discogs lists**. Check it against your record, and tick **Mine says the same** to use it. Nothing is filled in until you do.
+The letters and numbers scratched or stamped between the last groove and the label tell one pressing from another. Type them in **Matrix / runout** on the copy, one line per side; they show on the copy's row. If the album was looked up on Discogs, the copy's **Edit** page has **See what Discogs lists**. It often covers several pressings, so check your record and tick only the lines yours has; they're added to what you typed. Nothing is filled in until you do.
 
 vinylTrack uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. Discogs is a trademark of Zink Media, LLC.
 

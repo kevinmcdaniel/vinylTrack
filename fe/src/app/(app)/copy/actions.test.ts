@@ -331,12 +331,19 @@ describe('matrix / runout', () => {
     expect(apiPatch.mock.lastCall![1]).not.toHaveProperty('matrixRunout');
   });
 
-  it('takes the suggestion only when it is ticked', async () => {
+  it('takes only the suggested lines ticked, after what was typed', async () => {
     apiPatch.mockResolvedValue({});
-    await expect(updateCopy(form({ ...copy, matrixRunout: 'mine', matrixSuggested: 'theirs' }))).rejects.toThrow('REDIRECT');
+    await expect(updateCopy(form({ ...copy, matrixRunout: 'mine' }))).rejects.toThrow('REDIRECT');
     expect(apiPatch.mock.lastCall![1].matrixRunout).toBe('mine');
-    await expect(updateCopy(form({ ...copy, matrixRunout: '', matrixSuggested: 'theirs', useMatrix: '1' }))).rejects.toThrow('REDIRECT');
-    expect(apiPatch.mock.lastCall![1].matrixRunout).toBe('theirs');
+    const ticked = (typed: string, ...lines: string[]) => {
+      const data = form({ ...copy, matrixRunout: typed });
+      lines.forEach((line) => data.append('matrixLine', line));
+      return data;
+    };
+    await expect(updateCopy(ticked('', 'Side A: X-1', 'Side B: X-2'))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.lastCall![1].matrixRunout).toBe('Side A: X-1\nSide B: X-2');
+    await expect(updateCopy(ticked('mine\r\nSide A: X-1', 'Side A: X-1', 'Side B: X-2'))).rejects.toThrow('REDIRECT');
+    expect(apiPatch.mock.lastCall![1].matrixRunout).toBe('mine\nSide A: X-1\nSide B: X-2');
   });
 
   it('goes out with a new copy, and a new album carries its Discogs id', async () => {
