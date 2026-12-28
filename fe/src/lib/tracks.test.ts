@@ -95,3 +95,22 @@ describe('sideGroups', () => {
     expect(sideGroups([t(1, null, 'a'), t(2, null, 'b')]).map((g) => g.name)).toEqual(['Disc 1', 'Disc 2']);
   });
 });
+
+// A single has a side and no number (#169): `A`, `B`. Written with a dot, so
+// reading it back can't mistake "A Love Supreme" for a position.
+describe('letter-only positions', () => {
+  it('writes A. and reads it back', () => {
+    const text = formatTracks([{ disc: 1, position: 'A', title: 'Never Gonna Give You Up', lengthMs: 212000 }, { disc: 1, position: 'B', title: 'A Love Supreme', lengthMs: null }]);
+    expect(text).toBe('A. Never Gonna Give You Up 3:32\nB. A Love Supreme');
+    expect(parseTracks(text).tracks).toMatchObject([
+      { side: 'A', position: 'A', title: 'Never Gonna Give You Up', lengthMs: 212000 },
+      { side: 'B', position: 'B', title: 'A Love Supreme' },
+    ]);
+  });
+
+  it('leaves a title that starts with a letter alone', () => {
+    expect(parseTracks('A Love Supreme\nJ. Geils Blues').tracks).toMatchObject([
+      { position: null, title: 'A Love Supreme' }, { position: null, title: 'J. Geils Blues' },
+    ]);
+  });
+});

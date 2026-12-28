@@ -33,6 +33,7 @@ const candidate = {
 };
 
 let searchUrl: URL | undefined;
+let discogs: boolean | undefined;
 const signedIn = (search: () => Response = () => reply(200, { searchedBy: 'catalog-number', candidates: [candidate] })) => {
   searchUrl = undefined;
   auth.mockResolvedValue({ user: { id: 'u-1' } });
@@ -41,6 +42,8 @@ const signedIn = (search: () => Response = () => reply(200, { searchedBy: 'catal
     if (url.pathname.endsWith('/auth/me')) return reply(200, me);
     if (url.pathname.endsWith('/album/a-1')) return reply(200, album);
     if (url.pathname.endsWith('/label')) return reply(200, labels);
+    if (url.pathname.endsWith('/lookup/sources') && discogs !== undefined) return reply(200, { musicbrainz: true, discogs });
+    if (url.pathname.endsWith('/lookup/discogs/search')) { searchUrl = url; return search(); }
     if (url.pathname.endsWith('/lookup/musicbrainz/search')) { searchUrl = url; return search(); }
     return reply(404);
   });
@@ -107,5 +110,58 @@ describe('/album/[id]/lookup', () => {
       return url.pathname.endsWith('/auth/me') ? reply(200, me) : reply(404);
     });
     await expect(html()).rejects.toThrow('NOT_FOUND');
+  });
+});
+
+// #169: the second source, there only when the server has a token.
+describe('/album/[id]/lookup with Discogs', () => {
+  const found = {
+    source: 'discogs', discogsReleaseId: '1234567', title: 'Moanin’', artistCredit: 'Art Blakey', date: '1958', country: 'US',
+    format: 'Vinyl, LP', labels: [], barcode: null, trackCount: null, coverThumbUrl: null,
+  };
+  beforeEach(() => { stubAppEnv(); discogs = true; });
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); discogs = undefined; });
+
+  it('offers no Discogs without a token', async () => {
+    discogs = false;
+    signedIn();
+    expect(await html({ searched: '1', title: 'x', source: 'discogs' })).not.toContain('Discogs');
+    expect(searchUrl!.pathname).toContain('/musicbrainz/');
+  });
+
+  it('starts on MusicBrainz with a button for each', async () => {
+    signedIn();
+    const out = await html();
+    expect(searchUrl!.pathname).toContain('/musicbrainz/');
+    expect(out).toMatch(/<button(?=[^>]*name="source")[^>]*value="musicbrainz"/);
+    expect(out).toMatch(/<button(?=[^>]*name="source")[^>]*value="discogs"/);
+    expect(out).not.toContain('Data provided by Discogs');
+  });
+
+  it('searches Discogs and credits it: a link per release, the notice, and no image', async () => {
+    signedIn(() => reply(200, { searchedBy: 'artist-title', candidates: [found] }));
+    const out = await html({ searched: '1', title: 'Moanin', source: 'discogs' });
+    expect(searchUrl!.pathname).toContain('/discogs/search');
+    expect(out).toContain('href="/album/a-1/lookup/1234567"');
+    expect(out).toContain('href="https://www.discogs.com/release/1234567"');
+    expect(out).toContain('Data provided by Discogs.');
+    expect(out).toContain('not affiliated with, sponsored or endorsed by Discogs');
+    expect(out).not.toContain('<img');
+    expect(out).not.toContain('null tracks');
+  });
+
+  it('names Discogs when nothing matches or it is busy', async () => {
+    signedIn(() => reply(200, { searchedBy: null, candidates: [] }));
+    const none = await html({ searched: '1', title: 'x', source: 'discogs' });
+    expect(none).toContain('Nothing on Discogs matches');
+    expect(none).not.toContain('Data provided by');
+    vi.restoreAllMocks();
+    signedIn(() => reply(503));
+    expect(await html({ searched: '1', title: 'x', source: 'discogs' })).toContain('Discogs is busy right now');
+  });
+
+  it('says a refused token is an admin’s to fix, not a wait', async () => {
+    signedIn(() => new Response(JSON.stringify({ data: null, message: 'Discogs refused our token; an admin needs to replace it.', status: 503 }), { status: 503 }));
+    expect(await html({ searched: '1', title: 'x', source: 'discogs' })).toContain('an admin needs to replace it');
   });
 });

@@ -1,0 +1,34 @@
+{
+  "id": 1234567, "title": "Moanin'", "year": 1958, "released": "1958", "country": "US",
+  "uri": "https://www.discogs.com/release/1234567-Moanin",
+  "artists": [
+    { "id": 1, "name": "Art Blakey", "anv": "", "join": "&", "role": "", "tracks": "" },
+    { "id": 2, "name": "The Jazz Messengers (2)", "anv": "Jazz Messengers", "join": "", "role": "", "tracks": "" }
+  ],
+  "labels": [
+    { "id": 10, "name": "Blue Note", "catno": "BLP 4003", "entity_type": "1" },
+    { "id": 11, "name": "Other Label", "catno": "none", "entity_type": "1" }
+  ],
+  "formats": [{ "name": "Vinyl", "qty": "1", "descriptions": ["LP", "Album", "Mono"] }],
+  "genres": ["Jazz"], "styles": ["Hard Bop"],
+  "identifiers": [
+    { "type": "Matrix / Runout", "value": "BLP-4003-A RVG", "description": "Side A, etched" },
+    { "type": "Matrix / Runout", "value": "BLP-4003-B RVG" },
+    { "type": "Barcode", "value": "0 7777-84003 1", "description": "Text" },
+    { "type": "Rights Society", "value": "BMI" }
+  ],
+  "images": [{ "type": "primary", "uri": "https://i.discogs.com/y.jpg" }],
+  "tracklist": [
+    { "position": "", "type_": "heading", "title": "Side One", "duration": "" },
+    { "position": "A1", "type_": "track", "title": "Moanin'", "duration": "9:35" },
+    { "position": "A2", "type_": "track", "title": "Are You Real", "duration": "" },
+    {
+      "position": "", "type_": "index", "title": "The Drum Thunder Suite", "duration": "7:33",
+      "sub_tracks": [
+        { "position": "B1a", "type_": "track", "title": "Drum Thunder", "duration": "2:00" },
+        { "position": "B1b", "type_": "track", "title": "Cry A Blue Tear", "duration": "" }
+      ]
+    },
+    { "position": "B2", "type_": "track", "title": "Come Rain Or Come Shine", "duration": "1:05:46" }
+  ]
+}

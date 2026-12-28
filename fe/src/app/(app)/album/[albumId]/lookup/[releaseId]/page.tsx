@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
-import { lookupRows, type LookupRow } from '@/lib/lookup';
+import { lookupRows, releaseField, releaseIdOf, releasePath, SOURCE_NAMES, sourceOfRelease, type LookupRow } from '@/lib/lookup';
+import { lookupProblem } from '@/lib/lookupSearch';
 import { formatLength, formatTracks } from '@/lib/tracks';
 import type { AlbumDetail, LookupRelease } from '@/lib/types';
+import { DiscogsCredit, DiscogsNotice } from '@/ui/DiscogsCredit';
 import FormError from '@/ui/FormError';
 import { applyLookup } from '../actions';
 
@@ -60,7 +62,7 @@ function PersonMatches({ release }: { release: LookupRelease }) {
 }
 
 /**
- * Confirm a MusicBrainz match (#16). Every field MusicBrainz has that differs
+ * Confirm a match (#16, Discogs since #169). Every field it has that differs
  * from the album's, side by side; blanks start ticked, anything already typed
  * doesn't. Only the ticked fields are written, and a label or artist is added
  * only when its own row is ticked. A plain POST form.
@@ -69,23 +71,24 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
   const [{ albumId, releaseId }, { error }] = await Promise.all([params, searchParams]);
   let album: AlbumDetail;
   let release: LookupRelease | null = null;
-  let busy = false;
+  let problem: string | undefined;
+  const source = sourceOfRelease(releaseId);
   try {
     album = await apiGet<AlbumDetail>(`/album/${encodeURIComponent(albumId)}`);
-    release = await apiGet<LookupRelease>(`/lookup/musicbrainz/release/${encodeURIComponent(releaseId)}`);
+    release = await apiGet<LookupRelease>(releasePath(releaseId));
   } catch (e) {
     if (e instanceof ApiError && (e.notFound || e.status === 406)) notFound();
     if (!(e instanceof ApiError && e.status === 503)) throw e;
-    busy = true;
+    problem = lookupProblem(source, e);
   }
-  const back = `/album/${encodeURIComponent(album!.id)}/lookup`;
+  const back = `/album/${encodeURIComponent(album!.id)}/lookup${source === 'discogs' ? '?source=discogs' : ''}`;
 
-  if (busy || !release) {
+  if (problem || !release) {
     return (
       <section className="flex flex-col gap-4">
         <Link href={back} className="text-sm text-primary underline">← Back to the search</Link>
         <p role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger-text">
-          MusicBrainz is busy right now. Try again in a moment.
+          {problem}
         </p>
       </section>
     );
@@ -102,11 +105,11 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
       <FormError code={typeof error === 'string' ? error : undefined} messages={MESSAGES} />
 
       {rows.length === 0 ? (
-        <p className="text-sm text-text-muted">The album already has everything MusicBrainz has for this release.</p>
+        <p className="text-sm text-text-muted">The album already has everything {SOURCE_NAMES[source]} has for this release.</p>
       ) : (
         <form action={applyLookup} className="flex flex-col gap-3">
           <input type="hidden" name="albumId" value={album!.id} />
-          <input type="hidden" name="musicbrainzReleaseId" value={release.musicbrainzReleaseId} />
+          <input type="hidden" name={releaseField(source)} value={releaseIdOf(release)} />
           {(['title', 'format', 'genre', 'barcode', 'catalogNumber', 'coverImageUrl'] as const).map((name) => (
             <input key={name} type="hidden" name={`in_${name}`} value={release[name] ?? ''} />
           ))}
@@ -118,7 +121,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
             <span key={i} hidden>
               <input type="hidden" name="in_artistName" value={a.name} />
               <input type="hidden" name="in_artistId" value={a.match?.id ?? ''} />
-              <input type="hidden" name="in_artistMbid" value={a.musicbrainzId} />
+              <input type="hidden" name="in_artistMbid" value={a.musicbrainzId ?? ''} />
             </span>
           ))}
 
@@ -132,7 +135,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
                 </label>
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="flex flex-col gap-1"><span className="text-xs text-text-muted">Now</span><Value row={row} side="current" /></div>
-                  <div className="flex flex-col gap-1"><span className="text-xs text-text-muted">MusicBrainz</span><Value row={row} side="incoming" /></div>
+                  <div className="flex flex-col gap-1"><span className="text-xs text-text-muted">{SOURCE_NAMES[source]}</span><Value row={row} side="incoming" /></div>
                 </div>
                 {row.key === 'credits' && <PersonMatches release={release} />}
                 {row.key === 'tracks' && (
@@ -152,6 +155,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
           <button type="submit" className={`${primaryButton} self-start`}>Use ticked fields</button>
         </form>
       )}
+      {release.source === 'discogs' && <div className="flex flex-col gap-1"><DiscogsCredit releaseId={release.discogsReleaseId} /><DiscogsNotice /></div>}
     </section>
   );
 }

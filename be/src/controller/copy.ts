@@ -56,7 +56,7 @@ export const getCopy = async (req: Request, res: Response, next: NextFunction) =
 
 export const createCopy = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { albumId, album, locationId, ownerId, sourceId, dateAcquired, price, condition, notes } = req.body;
+    const { albumId, album, locationId, ownerId, sourceId, dateAcquired, price, condition, matrixRunout, notes } = req.body;
     // An existing album by id, or a new one created with the copy (#123): exactly one.
     if (albumId !== undefined && album !== undefined) throw new ValidationError('Send albumId or album, not both.');
     if (!albumId && album === undefined) throw new ValidationError('albumId or album is required.');
@@ -74,6 +74,7 @@ export const createCopy = async (req: Request, res: Response, next: NextFunction
       dateAcquired: parseDate(dateAcquired, 'dateAcquired'),
       price: parsePrice(price),
       condition,
+      matrixRunout,
       notes,
     });
     res.status(201).json({ message: 'Copy created', data: record, status: 201 });
@@ -90,7 +91,7 @@ export const updateCopy = async (req: Request, res: Response, next: NextFunction
     const id = routeParam(req.params.id);
     const existing = await getCopyService(id);
     if (!existing) throw new NotFoundError(`Copy id:${id} not found.`);
-    const { locationId, ownerId, sourceId, dateAcquired, price, condition, notes } = req.body;
+    const { locationId, ownerId, sourceId, dateAcquired, price, condition, matrixRunout, notes } = req.body;
     const record = await updateCopyService(id, {
       locationId,
       ownerId,
@@ -98,6 +99,7 @@ export const updateCopy = async (req: Request, res: Response, next: NextFunction
       dateAcquired: parseDate(dateAcquired, 'dateAcquired'),
       price: parsePrice(price),
       condition,
+      matrixRunout,
       notes,
     });
     res.json({ message: 'Copy updated', data: record, status: 200 });

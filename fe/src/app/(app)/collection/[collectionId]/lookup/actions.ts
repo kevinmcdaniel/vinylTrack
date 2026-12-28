@@ -20,7 +20,8 @@ const field = (formData: FormData, name: string) => {
  */
 export async function chooseRelease(formData: FormData) {
   const collectionId = field(formData, 'collectionId');
-  const releaseId = field(formData, 'musicbrainzReleaseId');
+  const discogsId = field(formData, 'discogsReleaseId');
+  const releaseId = discogsId || field(formData, 'musicbrainzReleaseId');
   const labelName = field(formData, 'labelName');
   const artistNames = formData.getAll('addArtist').map((v) => (typeof v === 'string' ? v.trim() : '')).filter(Boolean);
 
@@ -48,5 +49,5 @@ export async function chooseRelease(formData: FormData) {
   }
   redirect(code
     ? `/collection/${enc(collectionId)}/lookup/${enc(releaseId)}?error=${code}`
-    : `/collection/${enc(collectionId)}/copy/new?mode=new&mbid=${enc(releaseId)}`);
+    : `/collection/${enc(collectionId)}/copy/new?mode=new&${discogsId ? 'discogs' : 'mbid'}=${enc(releaseId)}`);
 }

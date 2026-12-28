@@ -1,11 +1,22 @@
 import { formatTracks } from './tracks';
-import type { Album, Credit, LookupRelease, LookupSearchedBy, Track } from './types';
+import type { Album, Credit, LookupCandidate, LookupRelease, LookupSearchedBy, LookupSource, Track } from './types';
 
 /**
- * The MusicBrainz lookup's pure halves (#16): what the search starts from, and
+ * The lookup's pure halves (#16; Discogs since #169): what the search starts from, and
  * which incoming fields the confirm screen offers. Nothing here writes; the
  * user's ticked fields go through the ordinary album update.
  */
+
+export const SOURCE_NAMES: Record<LookupSource, string> = { musicbrainz: 'MusicBrainz', discogs: 'Discogs' };
+
+/** A Discogs release is a number and a MusicBrainz one a uuid, so an id says whose it is. */
+export const isDiscogsId = (id: string) => /^[1-9]\d{0,9}$/.test(id);
+export const sourceOfRelease = (id: string): LookupSource => (isDiscogsId(id) ? 'discogs' : 'musicbrainz');
+export const releasePath = (id: string) => `/lookup/${sourceOfRelease(id)}/release/${encodeURIComponent(id)}`;
+export const releaseIdOf = (from: LookupCandidate | LookupRelease): string => from.discogsReleaseId ?? from.musicbrainzReleaseId;
+export const discogsReleaseUrl = (id: string) => `https://www.discogs.com/release/${encodeURIComponent(id)}`;
+/** The album or form field a source's release id goes in. */
+export const releaseField = (source: LookupSource) => (source === 'discogs' ? 'discogsReleaseId' : 'musicbrainzReleaseId');
 
 export type LookupQuery = { labelId: string; catalogNumber: string; barcode: string; artist: string; title: string };
 type Params = Record<string, string | string[] | undefined>;
@@ -44,7 +55,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 const names = (list: { name: string }[]) => list.map((a) => a.name).join(', ');
 
 /**
- * One row per field MusicBrainz has a value for that differs from the album's.
+ * One row per field the release has a value for that differs from the album's.
  * A row starts ticked only when the album has nothing there: filling a blank
  * is safe, replacing what someone typed is a choice.
  */

@@ -56,7 +56,7 @@ describe('/album/[id]/edit', () => {
 
   it('links to looking the album up on MusicBrainz (#16)', async () => {
     signedIn();
-    expect(await html()).toMatch(/<a[^>]*href="\/album\/a-1\/lookup"[^>]*>Look up on MusicBrainz<\/a>/);
+    expect(await html()).toMatch(/<a[^>]*href="\/album\/a-1\/lookup"[^>]*>Look it up online<\/a>/);
   });
 
   it('keeps delete behind its own disclosure', async () => {

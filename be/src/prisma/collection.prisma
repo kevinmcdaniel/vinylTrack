@@ -118,6 +118,8 @@ model album {
   // one lookup, not a search. Not unique: the same pressing can be in two
   // collections. Barcode is kept as printed (#17 scans it).
   musicbrainzReleaseId String?
+  // The Discogs release (#169), its number as text. Same rules as above.
+  discogsReleaseId String?
   barcode          String?
   artists       album_artist[]
   copies        copy[]
@@ -129,6 +131,7 @@ model album {
   @@index([labelId])
   @@index([catalogNumberKey])
   @@index([musicbrainzReleaseId])
+  @@index([discogsReleaseId])
 }
 
 // One track on an album (#167), in the album's order. Collection-scoped
@@ -277,6 +280,9 @@ model copy {
   dateAcquired DateTime?
   price        Decimal?  @db.Decimal(10, 2)
   condition    String?   // not meaningful for most digital copies
+  // What is etched or stamped in this disc's run-out (#169): the copy's, not
+  // the album's, since two copies of one edition can differ.
+  matrixRunout String?
   notes        String?
   @@index([albumId])
   @@index([locationId])

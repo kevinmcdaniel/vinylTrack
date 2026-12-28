@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { ApiError } from '@/lib/apiError';
 import { actionErrorCode, type ActionErrorCode } from '@/lib/actionErrors';
-import { dayOf, field, priceOf } from '@/lib/formFields';
+import { dayOf, field, matrixOf, priceOf } from '@/lib/formFields';
 import { sameStore, storeOption } from '@/lib/stores';
 import { parseTracks } from '@/lib/tracks';
 import type { Source } from '@/lib/types';
@@ -25,6 +25,7 @@ async function attempt(write: () => Promise<unknown>): Promise<ActionErrorCode |
 function copyBody(formData: FormData): Record<string, unknown> {
   const body: Record<string, unknown> = { locationId: field(formData, 'locationId'), ownerId: field(formData, 'ownerId') };
   for (const name of [...TEXT, 'sourceId']) if (field(formData, name)) body[name] = field(formData, name);
+  if (matrixOf(formData)) body.matrixRunout = matrixOf(formData);
   const [day, price] = [dayOf(formData), priceOf(formData)];
   if (day) body.dateAcquired = day;
   if (price !== null) body.price = price;
@@ -45,6 +46,8 @@ export async function updateCopy(formData: FormData) {
   for (const name of TEXT) body[name] = field(formData, name) || null;
   // A digital copy's form has no store picker: leave its store alone (#151).
   if (formData.has('sourceId')) body.sourceId = field(formData, 'sourceId') || null;
+  // Nor a matrix / runout box (#169).
+  if (formData.has('matrixRunout')) body.matrixRunout = matrixOf(formData) || null;
   body.dateAcquired = dayOf(formData);
   body.price = priceOf(formData);
   const code = await attempt(() => apiPatch(`/copy/${enc(id)}`, body));
@@ -103,10 +106,11 @@ const ALBUM_TEXT = ['format', 'genre'] as const;
 export async function addCopy(formData: FormData) {
   const collectionId = field(formData, 'collectionId');
   const isNew = field(formData, 'albumMode') === 'new';
-  // A new album filled in from MusicBrainz (#16) reopens filled in, so a refusal doesn't lose the lookup.
+  // A new album filled in from a lookup (#16, #169) reopens filled in, so a refusal doesn't lose the lookup.
   const mbid = isNew ? field(formData, 'musicbrainzReleaseId') : '';
+  const discogsId = isNew ? field(formData, 'discogsReleaseId') : '';
   const back = (code: string) =>
-    `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}${mbid ? `&mbid=${enc(mbid)}` : ''}`;
+    `/collection/${enc(collectionId)}/copy/new?error=${code}${isNew ? '&mode=new' : ''}${mbid ? `&mbid=${enc(mbid)}` : ''}${discogsId ? `&discogs=${enc(discogsId)}` : ''}`;
   let album: Record<string, unknown> | undefined;
   if (isNew) {
     const title = field(formData, 'albumTitle');
@@ -118,8 +122,8 @@ export async function addCopy(formData: FormData) {
     if (field(formData, 'albumNotes')) album.notes = field(formData, 'albumNotes');
     // Two separate fields (#164), each sent only when filled in.
     for (const name of ['labelId', 'catalogNumber']) if (field(formData, name)) album[name] = field(formData, name);
-    // Filled in from a MusicBrainz release on the lookup (#16); hidden fields, sent only when there.
-    for (const name of ['musicbrainzReleaseId', 'barcode', 'coverImageUrl']) if (field(formData, name)) album[name] = field(formData, name);
+    // Filled in from the lookup's release (#16, #169); hidden fields, sent only when there.
+    for (const name of ['musicbrainzReleaseId', 'discogsReleaseId', 'barcode', 'coverImageUrl']) if (field(formData, name)) album[name] = field(formData, name);
     album.artistIds = formData.getAll('artistIds').filter((v): v is string => typeof v === 'string' && v !== '');
     // The new album's track list (#167), when any was typed or filled in.
     const parsed = parseTracks(String(formData.get('tracks') ?? ''));

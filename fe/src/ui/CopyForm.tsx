@@ -1,5 +1,6 @@
 import type { Copy } from '@/lib/types';
 import FormError from './FormError';
+import MatrixRunoutField, { type MatrixSuggestion } from './MatrixRunoutField';
 import PickOrAdd from './PickOrAdd';
 import StorePicker, { type CreateStore } from './StorePicker';
 
@@ -14,11 +15,12 @@ const CONDITIONS = ['M', 'NM', 'VG+', 'VG', 'G+', 'G', 'F', 'P'];
 
 /**
  * New or edit copy (#102). Location and owner are required pickers that can
- * add a new one in place; condition and store (#151) only show for a physical
+ * add a new one in place; condition,
+ * store (#151) and matrix / runout (#169) only show for a physical
  * collection.
  * Blank optional fields clear on edit (the action sends null).
  */
-export default function CopyForm({ copy, albumId, hidden, children, physical, locations, owners, stores, defaultOwnerId, action, createLocation, createOwner, createStore, submitLabel, error, messages }: {
+export default function CopyForm({ copy, albumId, hidden, children, physical, locations, owners, stores, defaultOwnerId, action, createLocation, createOwner, createStore, submitLabel, error, messages, matrixSuggestion, matrixHref }: {
   copy?: Copy;
   albumId?: string;
   /** More hidden fields, e.g. the want id for found-it (#8). */
@@ -37,6 +39,9 @@ export default function CopyForm({ copy, albumId, hidden, children, physical, lo
   submitLabel: string;
   error?: string;
   messages: Partial<Record<string, string>>;
+  /** What Discogs lists as etched (#169), or where to ask for it. */
+  matrixSuggestion?: MatrixSuggestion;
+  matrixHref?: string;
 }) {
   return (
     <form action={action} className="flex flex-col gap-4">
@@ -55,6 +60,7 @@ export default function CopyForm({ copy, albumId, hidden, children, physical, lo
         </label>
       )}
       {physical && <StorePicker stores={stores} defaultValue={copy?.sourceId} create={createStore} />}
+      {physical && <MatrixRunoutField value={copy?.matrixRunout} suggestion={matrixSuggestion} askHref={matrixHref} />}
       <div className="grid grid-cols-2 gap-3">
         <label className={label}>
           Acquired

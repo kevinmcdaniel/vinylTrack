@@ -27,6 +27,8 @@ export type Config = {
   // The internal mailer (#62), for magic links (#74). Required in production;
   // optional elsewhere (CI's BE job has no mailer).
   mailer?: { url: string; token: string };
+  // Discogs lookups (#169). Optional everywhere: absent = MusicBrainz only.
+  discogs?: { token: string };
 };
 
 export class ConfigError extends Error {
@@ -39,6 +41,8 @@ export class ConfigError extends Error {
 const APP_ENVS: readonly AppEnv[] = ['development', 'test', 'production'];
 
 export type SecretResult = { value: string } | { problem: string };
+
+const emptySecret = (name: string) => `secret '${name}' is empty`;
 
 // `db_password` → DB_PASSWORD_FILE (or DB_PASSWORD outside production).
 export function readSecret(name: string, env: Env, readFile: ReadFile, appEnv: AppEnv): SecretResult {
@@ -64,7 +68,7 @@ export function readSecret(name: string, env: Env, readFile: ReadFile, appEnv: A
     return { problem: `${fileVar} is not set (secret '${name}')` };
   }
 
-  if (value === '') return { problem: `secret '${name}' is empty` };
+  if (value === '') return { problem: emptySecret(name) };
   return { value };
 }
 
@@ -161,6 +165,17 @@ export function loadConfig(env: Env, readFile: ReadFile): Config {
   }
   if (mailerUrl && mailerToken && 'value' in mailerToken) mailer = { url: mailerUrl.replace(/\/$/, ''), token: mailerToken.value };
 
+  // Compose won't start be without the secret file, so an empty one means "no
+  // token". A line break inside would make the header unsendable on every call.
+  let discogs: Config['discogs'];
+  const discogsToken = readOptionalSecret('discogs_token', env, (path) => readFile(path).trim(), effectiveEnv);
+  if (discogsToken && 'problem' in discogsToken) {
+    if (discogsToken.problem !== emptySecret('discogs_token')) problems.push(discogsToken.problem);
+  } else if (discogsToken) {
+    if (/\s/.test(discogsToken.value)) problems.push("secret 'discogs_token' must be one line with no spaces");
+    else discogs = { token: discogsToken.value };
+  }
+
   if (problems.length > 0 || !appEnv || 'problem' in password || 'problem' in internalApiSecret || 'problem' in turnstileSecret) {
     throw new ConfigError(problems);
   }
@@ -177,6 +192,7 @@ export function loadConfig(env: Env, readFile: ReadFile): Config {
     ...(automation ? { automation } : {}),
     devIdentityHeader: appEnv !== 'production',
     ...(mailer ? { mailer } : {}),
+    ...(discogs ? { discogs } : {}),
   };
 }
 

@@ -14,6 +14,8 @@ export const MAX_TRACKS = 200;
 const DISC = /^(?:disc|cd)\s*(\d{1,2})$/i;
 // A1, B12, 1, 12, AA1 (a double album's later sides), with an optional dot.
 const POSITION = /^([a-z]{1,2})?(\d{1,3})\.?$/i;
+// A single's side, `A`, written `A.` so a title starting with the word "A" isn't one (#169).
+const SIDE_ONLY = /^([a-h])\.$/i;
 const LENGTH = /^\(?(?:(\d{1,2}):)?(\d{1,3}):(\d{2})\)?$/;
 const DASH = /^[-–—]$/;
 
@@ -36,8 +38,9 @@ export function parseTracks(text: string): ParsedTracks {
     const words = (bar >= 0 ? line.slice(0, bar) : line).split(/\s+/).filter(Boolean);
 
     const first = words[0]?.match(POSITION);
-    const position = first ? `${first[1] ?? ''}${first[2]}` : null;
-    if (first) words.shift();
+    const lone = first ? null : words[0]?.match(SIDE_ONLY);
+    const position = first ? `${first[1] ?? ''}${first[2]}` : lone?.[1] ?? null;
+    if (position) words.shift();
     const last = words.at(-1)?.match(LENGTH);
     const lengthMs = last ? toMs(last[1], last[2]!, last[3]!) : null;
     if (last) words.pop();
@@ -46,7 +49,7 @@ export function parseTracks(text: string): ParsedTracks {
     const title = words.join(' ');
     if (!title) return { error: 'no-title', line: i + 1 };
     if (tracks.length === MAX_TRACKS) return { error: 'too-many', line: i + 1 };
-    tracks.push({ disc, side: first?.[1]?.toUpperCase() ?? null, position, title, lengthMs, notes });
+    tracks.push({ disc, side: (first ?? lone)?.[1]?.toUpperCase() ?? null, position, title, lengthMs, notes });
   }
   return { tracks };
 }
@@ -70,7 +73,8 @@ export function formatTracks(tracks: TrackText[]): string {
   for (const t of tracks) {
     if (discs.size > 1 && t.disc !== disc) lines.push(`Disc ${t.disc}`);
     disc = t.disc;
-    const line = [t.position, t.title, formatLength(t.lengthMs)].filter(Boolean).join(' ');
+    const place = t.position && SIDE_ONLY.test(`${t.position}.`) ? `${t.position}.` : t.position;
+    const line = [place, t.title, formatLength(t.lengthMs)].filter(Boolean).join(' ');
     lines.push(t.notes ? `${line} | ${t.notes}` : line);
   }
   return lines.join('\n');

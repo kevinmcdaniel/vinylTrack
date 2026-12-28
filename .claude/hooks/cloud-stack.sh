@@ -55,7 +55,7 @@ case "${1:-}" in
       env APP_ENV=development NODE_ENV=development PORT=5202 PUBLIC_HOSTNAME=localhost "${DB_ENV[@]}" \
       "INTERNAL_API_SECRET_FILE=$SECRETS/internal_api_secret" \
       "TURNSTILE_SECRET_KEY_FILE=$SECRETS/turnstile_secret_key" \
-      "AUTOMATION_KEY_FILE=$SECRETS/automation_key" \
+      "AUTOMATION_KEY_FILE=$SECRETS/automation_key" "DISCOGS_TOKEN_FILE=$SECRETS/discogs_token" \
       TURNSTILE_TEST_SECRET_KEY=1x0000000000000000000000000000000AA \
       MAILER_URL=http://localhost:5299 "MAILER_TOKEN_FILE=$SECRETS/mailer_token" \
       npx tsx src/server.ts

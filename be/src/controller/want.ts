@@ -98,7 +98,7 @@ export const markWantItemFound = async (req: Request, res: Response, next: NextF
     const id = routeParam(req.params.id);
     const existing = await getWantItemService(id);
     if (!existing) throw new NotFoundError(`Want item id:${id} not found.`);
-    const { locationId, ownerId, sourceId, dateAcquired, price, condition, notes, albumId, album } = req.body;
+    const { locationId, ownerId, sourceId, dateAcquired, price, condition, matrixRunout, notes, albumId, album } = req.body;
     if (!locationId) throw new ValidationError('locationId is required.');
     if (!existing.albumId && !albumId && !album) {
       throw new ValidationError('an artist-level want needs albumId or album to mark as found.');
@@ -110,6 +110,7 @@ export const markWantItemFound = async (req: Request, res: Response, next: NextF
       dateAcquired: parseDate(dateAcquired, 'dateAcquired'),
       price: parsePrice(price),
       condition,
+      matrixRunout,
       notes,
       albumId,
       album: album === undefined ? undefined : parseAlbumFields(album),

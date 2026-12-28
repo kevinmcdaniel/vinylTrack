@@ -31,6 +31,7 @@ describe('albumFormat', () => {
 describe('toCandidate', () => {
   it('maps a search hit to a short candidate row', () => {
     expect(toCandidate(search.releases[0]!)).toEqual({
+      source: 'musicbrainz',
       musicbrainzReleaseId: LP,
       title: 'Art Blakey and The Jazz Messengers',
       artistCredit: 'Art Blakey and The Jazz Messengers',
@@ -65,6 +66,7 @@ describe('toReleaseFields', () => {
 
   it('maps the release to album fields, matching our label by name ignoring case', () => {
     expect(toReleaseFields(release, labels, [])).toEqual({
+      source: 'musicbrainz',
       musicbrainzReleaseId: LP,
       title: 'Art Blakey and The Jazz Messengers',
       artistCredit: 'Art Blakey and The Jazz Messengers',

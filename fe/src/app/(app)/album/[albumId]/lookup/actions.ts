@@ -89,7 +89,7 @@ async function peopleIds(people: LookupPerson[], samePerson: Set<string>): Promi
 }
 
 /**
- * Apply a confirmed MusicBrainz match (#16): only the ticked fields, through
+ * Apply a confirmed match (#16, #169): only the ticked fields, through
  * the ordinary album update, with the release id so a later refresh is one
  * lookup. A label or artist is added only when its own row is ticked; the
  * track list (#167) and the personnel (#168) replace the album's whole lists,
@@ -99,11 +99,13 @@ async function peopleIds(people: LookupPerson[], samePerson: Set<string>): Promi
  */
 export async function applyLookup(formData: FormData) {
   const albumId = field(formData, 'albumId');
-  const releaseId = field(formData, 'musicbrainzReleaseId');
+  // From Discogs (#169) or MusicBrainz: whichever id the confirm screen sent.
+  const discogsId = field(formData, 'discogsReleaseId');
+  const releaseId = discogsId || field(formData, 'musicbrainzReleaseId');
   const back = `/album/${enc(albumId)}/lookup/${enc(releaseId)}`;
   const apply = new Set(all(formData, 'apply'));
 
-  const body: Record<string, unknown> = { musicbrainzReleaseId: releaseId };
+  const body: Record<string, unknown> = discogsId ? { discogsReleaseId: discogsId } : { musicbrainzReleaseId: releaseId };
   for (const name of TEXT) if (apply.has(name)) body[name] = field(formData, `in_${name}`) || null;
   if (apply.has('year')) {
     const year = Number.parseInt(field(formData, 'in_year'), 10);
@@ -119,7 +121,8 @@ export async function applyLookup(formData: FormData) {
   if (Object.keys(body).length === 1 && !apply.has('label') && !apply.has('artists') && !apply.has('credits')) redirect(`${back}?error=nothing`);
 
   let personnel: { release: LookupRelease; tracks: (number | null)[] } | undefined;
-  if (apply.has('credits')) {
+  // Discogs' credits aren't read yet, so its confirm screen has no Personnel row.
+  if (apply.has('credits') && !discogsId) {
     const release = await apiGet<LookupRelease>(`/lookup/musicbrainz/release/${enc(releaseId)}`);
     // This read can come back without personnel (the BE's fallback); sending
     // its empty list would clear the album's credits, so refuse instead.
@@ -145,5 +148,5 @@ export async function applyLookup(formData: FormData) {
   } catch (error) {
     code = actionErrorCode(error);
   }
-  redirect(code ? `${back}?error=${code}` : `/album/${enc(albumId)}?looked-up=1`);
+  redirect(code ? `${back}?error=${code}` : `/album/${enc(albumId)}?looked-up=${discogsId ? 'discogs' : '1'}`);
 }

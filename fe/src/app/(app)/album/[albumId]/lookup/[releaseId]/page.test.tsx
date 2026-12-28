@@ -148,3 +148,36 @@ describe('/album/[id]/lookup/[releaseId]', () => {
     expect(await html()).toContain('MusicBrainz didn’t send the personnel this time');
   });
 });
+
+describe('/album/[id]/lookup/[releaseId] from Discogs (#169)', () => {
+  const { musicbrainzReleaseId: _mb, ...rest } = release;
+  const theirs = {
+    ...rest, source: 'discogs', discogsReleaseId: '1234567', genre: 'Jazz / Hard Bop', coverImageUrl: null,
+    artists: [{ name: 'Art Blakey', creditedAs: 'Art Blakey', match: null }], matrixRunout: 'BLP-4003-A',
+  };
+  const page = async () => {
+    auth.mockResolvedValue({ user: { id: 'u-1' } });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const path = new URL(String(input)).pathname;
+      if (path.endsWith('/auth/me')) return reply(200, me);
+      if (path.endsWith('/album/a-1')) return reply(200, album);
+      if (path.endsWith('/lookup/discogs/release/1234567')) return reply(200, theirs);
+      return reply(404);
+    });
+    return renderToStaticMarkup(await ConfirmLookupPage({
+      params: Promise.resolve({ albumId: 'a-1', releaseId: '1234567' }), searchParams: Promise.resolve({}),
+    }));
+  };
+  beforeEach(() => stubAppEnv());
+  afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); auth.mockReset(); });
+
+  it('names Discogs, carries its id and credits it', async () => {
+    const out = await page();
+    expect(out).toMatch(/<input type="hidden" name="discogsReleaseId" value="1234567"\/>/);
+    expect(out).not.toContain('name="musicbrainzReleaseId"');
+    expect(out).not.toContain('>MusicBrainz<');
+    expect(out).toContain('Jazz / Hard Bop');
+    expect(out).toContain('Data provided by Discogs.');
+    expect(out).toContain('href="/album/a-1/lookup?source=discogs"');
+  });
+});

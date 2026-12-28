@@ -3,11 +3,14 @@ import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
 import { locationOptions, ownerOptions } from '@/lib/copyOptions';
 import { showsPhysicalDetail } from '@/lib/filters';
+import { isDiscogsId, releaseField, releaseIdOf, releasePath, SOURCE_NAMES, sourceOfRelease } from '@/lib/lookup';
+import { lookupProblem } from '@/lib/lookupSearch';
 import { requireActiveUser } from '@/lib/session';
 import { storeOptions } from '@/lib/stores';
 import type { Artist, Collection, Label, Location, LookupRelease, OwnerRow, Source } from '@/lib/types';
 import AlbumChoice, { type AlbumPrefill } from '@/ui/AlbumChoice';
 import CopyForm from '@/ui/CopyForm';
+import type { MatrixSuggestion } from '@/ui/MatrixRunoutField';
 import { createArtist, createLabelInline } from '../../../../album/actions';
 import { addCopy, createLocationInline, createOwnerInline, createStoreInline, findAlbumMatches, searchAlbums } from '../../../../copy/actions';
 import { trackErrorMessages } from '@/lib/tracks';
@@ -34,24 +37,28 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * The release picked on this collection's lookup (#16), read again so the URL
  * carries only its id. The label and artists the confirm screen added are
  * matched by now; any left unmatched are simply not picked. A release
- * MusicBrainz no longer has, or MusicBrainz busy, opens an empty New album.
+ * the source no longer has, or a busy source, opens an empty New album.
  */
-async function readPrefill(mbid: string | undefined): Promise<{ prefill?: AlbumPrefill; problem?: string }> {
-  if (!mbid || !UUID.test(mbid)) return {};
+async function readPrefill(mbid: string | undefined, discogsId: string | undefined): Promise<{ prefill?: AlbumPrefill; matrix?: MatrixSuggestion; problem?: string }> {
+  const id = discogsId && isDiscogsId(discogsId) ? discogsId : mbid && UUID.test(mbid) ? mbid : undefined;
+  if (!id) return {};
+  const source = sourceOfRelease(id);
   let release: LookupRelease;
   try {
-    release = await apiGet<LookupRelease>(`/lookup/musicbrainz/release/${encodeURIComponent(mbid)}`);
+    release = await apiGet<LookupRelease>(releasePath(id));
   } catch (e) {
-    if (e instanceof ApiError && e.notFound) return { problem: 'MusicBrainz couldn’t find that release any more. Fill in the album by hand, or look it up again.' };
-    if (e instanceof ApiError && e.status === 503) return { problem: 'MusicBrainz is busy right now, so nothing was filled in. Try the lookup again in a moment.' };
+    if (e instanceof ApiError && e.notFound) return { problem: `${SOURCE_NAMES[source]} couldn’t find that release any more. Fill in the album by hand, or look it up again.` };
+    if (e instanceof ApiError && e.status === 503) return { problem: `Nothing was filled in. ${lookupProblem(source, e)}` };
     throw e;
   }
   return {
+    // The etching is the copy's, so it is offered below, not filled in (#169).
+    ...(release.source === 'discogs' && release.matrixRunout ? { matrix: { text: release.matrixRunout, releaseId: release.discogsReleaseId } } : {}),
     prefill: {
       title: release.title, format: release.format, year: release.year, genre: release.genre,
       artistIds: release.artists.flatMap((a) => (a.match ? [a.match.id] : [])),
       labelId: release.label?.match?.id ?? null, catalogNumber: release.catalogNumber,
-      musicbrainzReleaseId: release.musicbrainzReleaseId, barcode: release.barcode, coverImageUrl: release.coverImageUrl,
+      release: { field: releaseField(source), id: releaseIdOf(release), from: SOURCE_NAMES[source] }, barcode: release.barcode, coverImageUrl: release.coverImageUrl,
       tracks: release.tracks,
       credit: release.title === release.artistCredit ? release.title : `${release.title} · ${release.artistCredit}`,
     },
@@ -73,14 +80,14 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
     if (e instanceof ApiError && e.notFound) notFound();
     throw e;
   }
-  const [locations, owners, stores, artists, labels, results, { prefill, problem }] = await Promise.all([
+  const [locations, owners, stores, artists, labels, results, { prefill, matrix, problem }] = await Promise.all([
     apiGet<Location[]>('/location', { collectionId: collection.id }),
     apiGet<OwnerRow[]>('/owner'),
     apiGet<Source[]>('/source'),
     apiGet<Artist[]>('/artist'),
     apiGet<Label[]>('/label'),
     q ? searchAlbums(collection.id, q) : Promise.resolve([]),
-    readPrefill(one(query.mbid)),
+    readPrefill(one(query.mbid), one(query.discogs)),
   ]);
   const kind = collection.kind === 'digital' ? 'digital' : 'physical';
   return (
@@ -103,6 +110,7 @@ export default async function AddCopyPage({ params, searchParams }: Props) {
         createLocation={createLocationInline.bind(null, collection.id, kind)}
         createOwner={createOwnerInline}
         createStore={createStoreInline}
+        matrixSuggestion={matrix}
         submitLabel="Add copy"
         error={one(query.error)}
         messages={{ ...MESSAGES, ...trackErrorMessages(query.line) }}

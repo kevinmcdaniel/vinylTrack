@@ -1,0 +1,20 @@
+meta {
+  name: discogs release (not a release number)
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/lookup/discogs/release/not-a-number
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 406
+  res.body.status: eq 406
+}

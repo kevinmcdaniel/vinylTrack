@@ -34,8 +34,10 @@ services:
       # The mailer (#62); be is its only caller. Read by #74's magic-link route.
       MAILER_URL: http://mailer:3000
       MAILER_TOKEN_FILE: /run/secrets/mailer_token
+      # Discogs lookups (#169). Empty by default, which turns them off.
+      DISCOGS_TOKEN_FILE: /run/secrets/discogs_token
     # The auth secrets go to be only; migrate/seed/studio need just the DB (#73).
-    secrets: [db_password, internal_api_secret, turnstile_secret_key, automation_key, mailer_token]
+    secrets: [db_password, internal_api_secret, turnstile_secret_key, automation_key, mailer_token, discogs_token]
     volumes:
       - ./be:/app/
       - /app/node_modules
@@ -234,3 +236,7 @@ secrets:
     file: ./dev-secrets/mailer_token
   turnstile_secret_key:
     file: ./dev-secrets/turnstile_secret_key
+  # A real token can't live in the repo: DISCOGS_TOKEN_PATH in .env names a
+  # file outside it (dev-secrets/README.md).
+  discogs_token:
+    file: ${DISCOGS_TOKEN_PATH:-./dev-secrets/discogs_token}

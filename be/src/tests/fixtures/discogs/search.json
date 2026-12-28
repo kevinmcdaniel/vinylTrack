@@ -1,0 +1,12 @@
+{
+  "pagination": { "page": 1, "pages": 1, "per_page": 10, "items": 2, "urls": {} },
+  "results": [
+    {
+      "id": 1234567, "type": "release", "title": "Art Blakey* & The Jazz Messengers (2) - Moanin' - Live", "year": "1958", "country": "US",
+      "format": ["Vinyl", "LP", "Album", "Mono"], "label": ["Blue Note", "Plastylite"], "catno": "BLP 4003",
+      "barcode": ["BLP 4003 A"], "genre": ["Jazz"], "style": ["Hard Bop"],
+      "uri": "/release/1234567-Moanin", "thumb": "https://i.discogs.com/x.jpg", "cover_image": "https://i.discogs.com/y.jpg"
+    },
+    { "id": 7654321, "type": "release", "title": "Untitled", "catno": "none", "label": ["Not On Label"], "format": ["CDr"] }
+  ]
+}
