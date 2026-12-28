@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { DiscogsCredit } from './DiscogsCredit';
+import LinkPending from './LinkPending';
 
 /** What Discogs lists as etched on a release, or why there's nothing to show. */
 export type MatrixSuggestion = { text: string; releaseId: string } | { problem: string };
@@ -38,7 +39,7 @@ export default function MatrixRunoutField({ value, suggestion, askHref }: {
       )}
       {!suggestion && askHref && (
         <p className="text-sm text-text-muted">
-          <Link href={askHref} className="text-primary underline">See what Discogs lists</Link>. Do it first: the form starts over.
+          <Link href={askHref} className="text-primary underline">See what Discogs lists<LinkPending /></Link>. Do it first: the form starts over.
         </p>
       )}
     </div>

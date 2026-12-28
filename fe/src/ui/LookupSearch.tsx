@@ -3,11 +3,11 @@ import { discogsReleaseUrl, releaseIdOf, searchedByText, SOURCE_NAMES, type Look
 import type { LookupOutcome } from '@/lib/lookupSearch';
 import type { Label, LookupCandidate, LookupSource, LookupSources } from '@/lib/types';
 import { DiscogsCredit, DiscogsNotice } from './DiscogsCredit';
+import LinkPending from './LinkPending';
+import SearchButtons from './SearchButtons';
 
 const input = 'rounded-md border border-border bg-surface px-2 py-1 text-sm text-text';
 const label = 'flex flex-col gap-1 text-sm text-text';
-const primaryButton = 'rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-text';
-const quietButton = 'rounded-md border border-border px-4 py-2 text-sm font-medium text-text';
 
 function Candidate({ base, c }: { base: string; c: LookupCandidate }) {
   const meta = [c.date, c.country, c.format, c.trackCount === null ? null : `${c.trackCount} tracks`].filter(Boolean).join(' · ');
@@ -31,6 +31,7 @@ function Candidate({ base, c }: { base: string; c: LookupCandidate }) {
           {c.labels.map((l, i) => (
             <span key={i} className="text-xs text-text-muted">{[l.name, l.catalogNumber].filter(Boolean).join(' · ')}</span>
           ))}
+          <LinkPending />
         </span>
       </Link>
       {c.source === 'discogs' && (
@@ -87,17 +88,9 @@ export default function LookupSearch({ query, labels, outcome, base, source, sou
           </label>
         </div>
         <p className="text-xs text-text-muted">Label and catalog number first, then barcode, then artist and title.</p>
-        {sources.discogs ? (
-          <div className="flex flex-wrap gap-2">
-            {(['musicbrainz', 'discogs'] as const).map((s) => (
-              <button key={s} type="submit" name="source" value={s} className={s === source ? primaryButton : quietButton}>
-                Search {SOURCE_NAMES[s]}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <button type="submit" className={`${primaryButton} self-start`}>Search</button>
-        )}
+        <SearchButtons buttons={sources.discogs
+          ? (['musicbrainz', 'discogs'] as const).map((s) => ({ value: s, label: `Search ${SOURCE_NAMES[s]}`, primary: s === source }))
+          : [{ label: 'Search', primary: true }]} />
       </form>
 
       {!outcome && (

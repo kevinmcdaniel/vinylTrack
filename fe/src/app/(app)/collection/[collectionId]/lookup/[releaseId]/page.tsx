@@ -6,11 +6,10 @@ import { lookupProblem } from '@/lib/lookupSearch';
 import type { Collection, LookupRelease } from '@/lib/types';
 import { DiscogsCredit, DiscogsNotice } from '@/ui/DiscogsCredit';
 import FormError from '@/ui/FormError';
+import SubmitButton from '@/ui/SubmitButton';
 import { chooseRelease } from '../actions';
 
 export const dynamic = 'force-dynamic';
-
-const primaryButton = 'rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-text';
 
 const MESSAGES = {
   'invalid': 'That label or artist couldn’t be added. Untick it and add it on the next screen instead.',
@@ -113,7 +112,7 @@ export default async function ConfirmNewAlbumPage({ params, searchParams }: Prop
           )))}
         </ul>
         <p className="text-xs text-text-muted">Next you’ll fill in where the copy is and whose it is. Anything above can still be changed there.</p>
-        <button type="submit" className={`${primaryButton} self-start`}>Use this release</button>
+        <SubmitButton pendingLabel="Opening…">Use this release</SubmitButton>
       </form>
       {release.source === 'discogs' && <div className="flex flex-col gap-1"><DiscogsCredit releaseId={release.discogsReleaseId} /><DiscogsNotice /></div>}
     </section>

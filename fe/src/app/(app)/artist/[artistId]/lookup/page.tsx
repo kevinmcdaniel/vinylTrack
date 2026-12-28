@@ -5,6 +5,7 @@ import { formatMembers, yearsText } from '@/lib/members';
 import type { ArtistDetail, LookupGroup } from '@/lib/types';
 import ArtistName from '@/ui/ArtistName';
 import FormError from '@/ui/FormError';
+import SubmitButton from '@/ui/SubmitButton';
 import { importMembers } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -110,7 +111,7 @@ export default async function MemberLookupPage({ params, searchParams }: Props) 
               <pre className="whitespace-pre-wrap font-mono text-xs text-text-muted">{now}</pre>
             </div>
           )}
-          <button type="submit" className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-text">Use these members</button>
+          <SubmitButton pendingLabel="Saving…">Use these members</SubmitButton>
         </form>
       )}
     </section>
