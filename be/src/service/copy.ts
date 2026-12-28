@@ -92,6 +92,7 @@ type NewCopy = {
   dateAcquired?: Date | null;
   price?: string | null;
   condition?: string;
+  matrixRunout?: string;
   notes?: string;
 };
 
@@ -123,6 +124,7 @@ export const updateCopyService = async (
     dateAcquired?: Date | null;
     price?: string | null;
     condition?: string;
+    matrixRunout?: string;
     notes?: string;
   },
 ) => {

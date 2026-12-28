@@ -178,13 +178,14 @@ export const markWantItemFoundService = async (
     dateAcquired?: Date | null;
     price?: string | null;
     condition?: string;
+    matrixRunout?: string;
     notes?: string;
     albumId?: string;
     album?: AlbumFields;
   },
 ) => {
   const want = await prisma.want_item.findUniqueOrThrow({ where: { id } });
-  const { locationId, ownerId, sourceId, dateAcquired, price, condition, notes, albumId, album } = data;
+  const { locationId, ownerId, sourceId, dateAcquired, price, condition, matrixRunout, notes, albumId, album } = data;
 
   await assertLocationInCollection(locationId, want.collectionId);
   // The copy's album must be in the want's own collection: the want's album,
@@ -232,6 +233,7 @@ export const markWantItemFoundService = async (
         dateAcquired,
         price,
         condition,
+        matrixRunout,
         notes,
       },
       include: { location: true, owner: { select: { id: true, name: true } }, source: true },

@@ -11,6 +11,13 @@ obviously fake values, so `docker compose up` works straight after a clone.
 | `turnstile_secret_key` | `/run/secrets/turnstile_secret_key` | `TURNSTILE_SECRET_KEY_FILE` (be): Cloudflare's always-pass **test** secret |
 | `automation_key` | `/run/secrets/automation_key` | `AUTOMATION_KEY_FILE` (be): Turnstile automation mode, so the Bruno `auth` checks run locally |
 | `mailer_token` | `/run/secrets/mailer_token` | `MAILER_TOKEN_FILE` (be, mailer): be's bearer token for the mailer. The dev mailer runs in log mode, so there are no Gmail secrets here |
+| `discogs_token` | `/run/secrets/discogs_token` | `DISCOGS_TOKEN_FILE` (be): **empty on purpose**, which turns Discogs lookups off (#169) |
+
+To try Discogs lookups in dev, make your own token at
+<https://www.discogs.com/settings/developers>, save it in a file **outside the
+repo**, and name that file in `.env` as `DISCOGS_TOKEN_PATH=/path/to/file`. Then
+`docker compose up -d --force-recreate --no-deps be` (a plain `up` misses a
+changed secret). Never put the token itself here or in `.env`.
 
 Rules (naming convention in #65):
 

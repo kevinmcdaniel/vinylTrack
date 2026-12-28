@@ -30,7 +30,7 @@ const resolveByAlbumInBody = async (req: Request): Promise<string | null | undef
 };
 
 // A copy's own fields; create also names its album (#123).
-const copyFields = { locationId: 'text', ownerId: 'text', sourceId: 'text?', dateAcquired: 'parsed', price: 'parsed', condition: 'text?', notes: 'text?' } as const;
+const copyFields = { locationId: 'text', ownerId: 'text', sourceId: 'text?', dateAcquired: 'parsed', price: 'parsed', condition: 'text?', matrixRunout: 'text?', notes: 'text?' } as const;
 
 export const copyRoute = express.Router();
 

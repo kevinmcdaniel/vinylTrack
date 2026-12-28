@@ -56,11 +56,12 @@ export const parsePrice = (value: unknown): string | null | undefined => {
 // (`copies: { connect }`). Anything not listed here is a 406.
 const ALBUM_FIELDS = [
   'title', 'format', 'year', 'genre', 'notes', 'coverImageUrl', 'artistIds', 'labelId', 'catalogNumber',
-  'musicbrainzReleaseId', 'barcode', 'tracks', 'credits',
+  'musicbrainzReleaseId', 'discogsReleaseId', 'barcode', 'tracks', 'credits',
 ] as const;
 export type AlbumFields = {
   title: string; format?: string; year?: number | null; genre?: string; notes?: string; coverImageUrl?: string; artistIds?: string[];
-  labelId?: string | null; catalogNumber?: string | null; musicbrainzReleaseId?: string | null; barcode?: string | null;
+  labelId?: string | null; catalogNumber?: string | null; musicbrainzReleaseId?: string | null; discogsReleaseId?: string | null;
+  barcode?: string | null;
   tracks?: TrackInput[];
   credits?: CreditInput[];
 };
@@ -124,6 +125,15 @@ export const parseMusicbrainzId = (value: unknown, field = 'musicbrainzReleaseId
   const id = typeof value === 'string' ? value.trim().toLowerCase() : null;
   if (id === '') return null;
   if (id === null || !UUID.test(id)) throw new ValidationError(`${field} must be a MusicBrainz id (a uuid).`);
+  return id;
+};
+
+// album.discogsReleaseId (#169): Discogs' release number, kept as text.
+export const parseDiscogsId = (value: unknown, field = 'discogsReleaseId'): string | null | undefined => {
+  if (isUnset(value)) return value;
+  const id = typeof value === 'string' ? value.trim() : null;
+  if (id === '') return null;
+  if (id === null || !/^[1-9]\d{0,9}$/.test(id)) throw new ValidationError(`${field} must be a Discogs release number, as text.`);
   return id;
 };
 
@@ -246,7 +256,7 @@ export const parseMembers = (value: unknown, field = 'members'): MemberInput[] |
 export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new ValidationError(`${field} must be an object.`);
   assertOnlyFields(value, ALBUM_FIELDS, (m) => new ValidationError(`${field}: ${m}`));
-  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, barcode, tracks, credits } =
+  const { title, format, year, genre, notes, coverImageUrl, artistIds, labelId, catalogNumber, musicbrainzReleaseId, discogsReleaseId, barcode, tracks, credits } =
     value as Record<string, unknown>;
   if (artistIds !== undefined && !(Array.isArray(artistIds) && artistIds.every((id) => typeof id === 'string'))) {
     throw new ValidationError(`${field}.artistIds must be a list of ids.`);
@@ -269,6 +279,7 @@ export const parseAlbumFields = (value: unknown, field = 'album'): AlbumFields =
     labelId: text(labelId, 'labelId'),
     catalogNumber: parseCatalogNumber(catalogNumber, `${field}.catalogNumber`),
     musicbrainzReleaseId: parseMusicbrainzId(musicbrainzReleaseId, `${field}.musicbrainzReleaseId`),
+    discogsReleaseId: parseDiscogsId(discogsReleaseId, `${field}.discogsReleaseId`),
     barcode: parseBarcode(barcode, `${field}.barcode`),
     tracks: parseTracks(tracks, `${field}.tracks`),
     credits: parseCredits(credits, `${field}.credits`),

@@ -29,5 +29,5 @@ wantRoute.patch('/:id', validateBody({ priority: 'text', notes: 'text?' }), requ
 wantRoute.delete('/:id', requireCollectionAccess(resolveByWantId), deleteWantItem);
 wantRoute.post('/:id/found', validateBody({
   locationId: 'text', ownerId: 'text?', sourceId: 'text?', dateAcquired: 'parsed', price: 'parsed',
-  condition: 'text?', notes: 'text?', albumId: 'text?', album: 'parsed',
+  condition: 'text?', matrixRunout: 'text?', notes: 'text?', albumId: 'text?', album: 'parsed',
 }), requireCollectionAccess(resolveByWantId), markWantItemFound);

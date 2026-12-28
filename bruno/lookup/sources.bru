@@ -1,0 +1,21 @@
+meta {
+  name: sources
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/lookup/sources
+  body: none
+  auth: inherit
+}
+
+headers {
+  x-user-email: {{ownerEmail}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.musicbrainz: eq true
+  res.body.data.discogs: isBoolean
+}

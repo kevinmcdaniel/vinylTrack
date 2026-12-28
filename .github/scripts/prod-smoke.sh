@@ -29,7 +29,7 @@ trap cleanup EXIT
 # Random values long enough for every config check (#65) and never one of
 # Cloudflare's test keys, which production refuses.
 for name in db_password internal_api_secret turnstile_secret_key auth_secret \
-  google_oauth_client_secret mailer_token gmail_client_secret gmail_refresh_token; do
+  google_oauth_client_secret mailer_token discogs_token gmail_client_secret gmail_refresh_token; do
   head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 48 > "$secrets_dir/$name"
 done
 export VINYLTRACK_VERSION=ci VINYLTRACK_SECRETS_DIR="$secrets_dir" FE_PORT_EXT=5201 \

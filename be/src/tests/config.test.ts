@@ -245,3 +245,35 @@ describe('loadConfig', () => {
     expect(error.message).toContain('b is missing');
   });
 });
+
+// Discogs (#169): optional everywhere. Compose needs the secret file to exist,
+// so an empty one is how "no token" is said.
+describe('discogs token', () => {
+  const dev: Env = { ...base, DB_PASSWORD: 'pw' };
+  it('is absent when unset', () => {
+    expect(loadConfig(dev, noFiles).discogs).toBeUndefined();
+  });
+
+  it('is read from its file, trimmed', () => {
+    const env = { ...dev, DISCOGS_TOKEN_FILE: '/run/secrets/discogs_token' };
+    expect(loadConfig(env, files({ '/run/secrets/discogs_token': ' tok \n' })).discogs).toEqual({ token: 'tok' });
+  });
+
+  it.each(['', '\n', '  \n\n'])('is absent when the file is empty (%j)', (content) => {
+    const env = { ...dev, DISCOGS_TOKEN_FILE: '/run/secrets/discogs_token' };
+    expect(loadConfig(env, files({ '/run/secrets/discogs_token': content })).discogs).toBeUndefined();
+  });
+
+  it('is still an error when the file can’t be read or holds more than a token', () => {
+    const env = { ...dev, DISCOGS_TOKEN_FILE: '/run/secrets/discogs_token' };
+    expect(problemsOf(() => loadConfig(env, noFiles)).join()).toContain('DISCOGS_TOKEN_FILE: cannot read');
+    const problems = problemsOf(() => loadConfig(env, files({ '/run/secrets/discogs_token': 'tok\nmore' }))).join();
+    expect(problems).toContain("secret 'discogs_token' must be one line");
+    expect(problems).not.toContain('more');
+  });
+
+  it('is refused as a plain variable in production', () => {
+    expect(problemsOf(() => loadConfig({ ...base, APP_ENV: 'production', DISCOGS_TOKEN: 'tok' }, noFiles)).join())
+      .toContain('DISCOGS_TOKEN is not allowed in production');
+  });
+});

@@ -58,11 +58,11 @@ export type MbRelease = {
 
 export type MbArtist = { id: string; name: string; relations?: MbRelation[] };
 
-type Row = { id: string; name: string };
+export type Row = { id: string; name: string };
 type ArtistRow = Row & { musicbrainzId?: string | null; kind?: string };
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-const blankToNull = (value: string | null | undefined) => value?.trim() || null;
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+export const blankToNull = (value: string | null | undefined) => value?.trim() || null;
 const yearOf = (date: string | null | undefined) => {
   const year = Number.parseInt(date ?? '', 10);
   return Number.isInteger(year) && year > 0 ? year : null;
@@ -94,6 +94,7 @@ export const albumFormat = (media: { format?: string | null }[]): string | null 
 };
 
 export const toCandidate = (release: MbRelease) => ({
+  source: 'musicbrainz' as const,
   musicbrainzReleaseId: release.id,
   title: release.title,
   artistCredit: creditLine(release['artist-credit']),
@@ -210,6 +211,7 @@ export const toReleaseFields = (release: MbRelease, labels: Row[], artists: Arti
   const { people, credits } = personnelSkipped ? { people: [], credits: [] } : creditsOf(release);
   const [firstLabel] = labelsOf(release);
   return {
+    source: 'musicbrainz' as const,
     musicbrainzReleaseId: release.id,
     title: release.title,
     artistCredit: creditLine(release['artist-credit']),
@@ -245,22 +247,31 @@ export type SearchedBy = 'catalog-number' | 'barcode' | 'artist-title';
 
 // Tried in order until one finds something: label + catalog number pins an
 // edition, a barcode nearly does, artist + title is the broad fallback. Each
-// attempt is one MusicBrainz call, so at most three.
-export const searchReleasesService = async (input: SearchInput) => {
-  const attempts: [SearchedBy, Record<string, string | undefined>][] = [];
-  if (input.catalogNumber) attempts.push(['catalog-number', { catno: input.catalogNumber, label: input.labelName }]);
-  if (input.barcode) attempts.push(['barcode', { barcode: input.barcode }]);
-  if (input.title) attempts.push(['artist-title', { release: input.title, artist: input.artist }]);
+// attempt is one call out, so at most three. Both sources search this way.
+export const searchInOrder = async <C>(input: SearchInput, find: (by: SearchedBy) => Promise<C[]>): Promise<{ searchedBy: SearchedBy | null; candidates: C[] }> => {
+  const attempts: SearchedBy[] = [];
+  if (input.catalogNumber) attempts.push('catalog-number');
+  if (input.barcode) attempts.push('barcode');
+  if (input.title) attempts.push('artist-title');
+  for (const searchedBy of attempts) {
+    const candidates = await find(searchedBy);
+    if (candidates.length) return { searchedBy, candidates };
+  }
+  return { searchedBy: null, candidates: [] };
+};
 
-  for (const [searchedBy, fields] of attempts) {
-    const body = (await musicbrainz().get('release', { query: luceneQuery(fields), limit: SEARCH_LIMIT })) as
+export const searchReleasesService = (input: SearchInput) =>
+  searchInOrder<Candidate>(input, async (by) => {
+    const fields: Record<SearchedBy, Record<string, string | undefined>> = {
+      'catalog-number': { catno: input.catalogNumber, label: input.labelName },
+      'barcode': { barcode: input.barcode },
+      'artist-title': { release: input.title, artist: input.artist },
+    };
+    const body = (await musicbrainz().get('release', { query: luceneQuery(fields[by]), limit: SEARCH_LIMIT })) as
       | { releases?: MbRelease[] }
       | null;
-    const releases = body?.releases ?? [];
-    if (releases.length) return { searchedBy, candidates: releases.map(toCandidate) };
-  }
-  return { searchedBy: null, candidates: [] as Candidate[] };
-};
+    return (body?.releases ?? []).map(toCandidate);
+  });
 
 const BASE_INC = 'artist-credits+labels+release-groups+media+genres+recordings';
 const PERSONNEL_INC = '+artist-rels+recording-level-rels+work-rels+work-level-rels';
@@ -282,7 +293,7 @@ const readRelease = async (musicbrainzReleaseId: string) => {
 
 // Prisma's insensitive `equals` is ILIKE, where `_` and `%` are wildcards: a
 // prefilter only, and the mapping decides the match exactly.
-const insensitive = (names: string[]) => names.map((name) => ({ name: { equals: name, mode: 'insensitive' as const } }));
+export const insensitive = (names: string[]) => names.map((name) => ({ name: { equals: name, mode: 'insensitive' as const } }));
 
 const artistsLike = (names: string[], musicbrainzIds: string[]) =>
   prisma.artist.findMany({

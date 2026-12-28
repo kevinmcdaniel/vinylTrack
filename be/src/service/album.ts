@@ -231,6 +231,7 @@ export type NewAlbum = LabelFields & {
   coverImageUrl?: string;
   artistIds?: string[];
   musicbrainzReleaseId?: string | null;
+  discogsReleaseId?: string | null;
   barcode?: string | null;
   tracks?: TrackInput[];
   credits?: CreditInput[];
@@ -321,6 +322,7 @@ export const updateAlbumService = async (
     coverImageUrl?: string;
     artistIds?: string[];
     musicbrainzReleaseId?: string | null;
+    discogsReleaseId?: string | null;
     barcode?: string | null;
     tracks?: TrackInput[];
     credits?: CreditInput[];

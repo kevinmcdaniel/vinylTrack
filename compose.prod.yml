@@ -101,9 +101,11 @@ services:
       # The mailer (#62); be is its only caller.
       MAILER_URL: http://mailer:3000
       MAILER_TOKEN_FILE: /run/secrets/mailer_token
+      # Discogs lookups (#169). The file must exist; an empty one turns them off.
+      DISCOGS_TOKEN_FILE: /run/secrets/discogs_token
     # Auth secrets go to be only; migrate needs just the DB (#73).
-    secrets: [db_password, internal_api_secret, turnstile_secret_key, mailer_token]
-    # `app` also carries be's own calls out (Turnstile siteverify).
+    secrets: [db_password, internal_api_secret, turnstile_secret_key, mailer_token, discogs_token]
+    # `app` also carries be's own calls out (Turnstile, MusicBrainz, Discogs).
     networks: [app, data, mailnet]
     depends_on:
       db:
@@ -171,7 +173,8 @@ services:
       test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 
 networks:
-  # fe <-> be, with a way out: fe calls Google, be calls Turnstile.
+  # fe <-> be, with a way out: fe calls Google, be calls Turnstile,
+  # MusicBrainz and Discogs.
   app: {}
   # be and migrate <-> db only. Internal: Postgres has no route out.
   data:
@@ -199,6 +202,8 @@ secrets:
     file: ${VINYLTRACK_SECRETS_DIR:-/Users/_vinyltrack/secrets}/google_oauth_client_secret
   mailer_token:
     file: ${VINYLTRACK_SECRETS_DIR:-/Users/_vinyltrack/secrets}/mailer_token
+  discogs_token:
+    file: ${VINYLTRACK_SECRETS_DIR:-/Users/_vinyltrack/secrets}/discogs_token
   gmail_client_secret:
     file: ${VINYLTRACK_SECRETS_DIR:-/Users/_vinyltrack/secrets}/gmail_client_secret
   gmail_refresh_token:
