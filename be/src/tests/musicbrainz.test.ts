@@ -1,8 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import {
-  createMusicbrainzClient, luceneQuery, userAgentFor, MUSICBRAINZ_MAX_WAITING, MUSICBRAINZ_REMEMBER_MAX, MUSICBRAINZ_REMEMBER_MS,
-  type MusicbrainzDeps,
-} from '../common/musicbrainz.js';
+import { createMusicbrainzClient, luceneQuery } from '../common/musicbrainz.js';
+import { userAgentFor, MAX_WAITING, REMEMBER_MAX, REMEMBER_MS, type UpstreamDeps } from '../common/upstream.js';
 import { UpstreamError } from '../common/errorHandler.js';
 
 // The BE's only caller of MusicBrainz (#16). About 1 request a second per IP,
@@ -27,8 +25,8 @@ const setup = (replies: Reply[]) => {
   });
   const sleep = vi.fn(async (ms: number) => { clock += ms; });
   const log = vi.fn();
-  const deps: MusicbrainzDeps = {
-    fetch: fetch as unknown as MusicbrainzDeps['fetch'],
+  const deps: UpstreamDeps = {
+    fetch: fetch as unknown as UpstreamDeps['fetch'],
     now: () => clock,
     sleep,
     log,
@@ -177,7 +175,7 @@ describe('createMusicbrainzClient', () => {
     it('answers the same request again for 10 minutes without calling out', async () => {
       const { client, fetch, tick } = setup([{ status: 200, body: { n: 1 } }, { status: 200, body: { n: 2 } }]);
       await client.get('release/abc', { inc: 'media' });
-      tick(MUSICBRAINZ_REMEMBER_MS - 1);
+      tick(REMEMBER_MS - 1);
       await expect(client.get('release/abc', { inc: 'media' })).resolves.toEqual({ n: 1 });
       expect(fetch).toHaveBeenCalledTimes(1);
       tick(1);
@@ -200,11 +198,11 @@ describe('createMusicbrainzClient', () => {
 
     it('drops the oldest past its limit', async () => {
       const { client, fetch } = setup([]);
-      for (let i = 0; i <= MUSICBRAINZ_REMEMBER_MAX; i++) await client.get(`release/${i}`);
-      await client.get(`release/${MUSICBRAINZ_REMEMBER_MAX}`);
-      expect(fetch).toHaveBeenCalledTimes(MUSICBRAINZ_REMEMBER_MAX + 1);
+      for (let i = 0; i <= REMEMBER_MAX; i++) await client.get(`release/${i}`);
+      await client.get(`release/${REMEMBER_MAX}`);
+      expect(fetch).toHaveBeenCalledTimes(REMEMBER_MAX + 1);
       await client.get('release/0');
-      expect(fetch).toHaveBeenCalledTimes(MUSICBRAINZ_REMEMBER_MAX + 2);
+      expect(fetch).toHaveBeenCalledTimes(REMEMBER_MAX + 2);
     });
   });
 
@@ -230,7 +228,7 @@ describe('createMusicbrainzClient', () => {
   });
 
   // Review on #171: calls run one at a time, so a burst would queue for
-  // minutes. Past MUSICBRAINZ_MAX_WAITING waiting behind the one in flight, a
+  // minutes. Past MAX_WAITING waiting behind the one in flight, a
   // call is refused at once as busy, without calling out.
   it('refuses a call at once when too many are already waiting', async () => {
     const { client, fetch, log } = setup([]);
@@ -241,13 +239,13 @@ describe('createMusicbrainzClient', () => {
       return { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ first: true }) };
     });
     const inFlight = client.get('release');
-    const waiting = Array.from({ length: MUSICBRAINZ_MAX_WAITING }, (_, i) => client.get(`release/${i}`));
+    const waiting = Array.from({ length: MAX_WAITING }, (_, i) => client.get(`release/${i}`));
     await expect(client.get('release')).rejects.toBeInstanceOf(UpstreamError);
     expect(log).toHaveBeenCalledWith('musicbrainz', 'release', 'queue full');
     release();
     await expect(inFlight).resolves.toEqual({ first: true });
     await Promise.all(waiting);
-    expect(fetch).toHaveBeenCalledTimes(1 + MUSICBRAINZ_MAX_WAITING);
+    expect(fetch).toHaveBeenCalledTimes(1 + MAX_WAITING);
     // Room again once the queue drains.
     await expect(client.get('release/later')).resolves.toEqual({});
   });
