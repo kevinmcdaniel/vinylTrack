@@ -8,7 +8,8 @@ import { NotFoundError } from '../common/errorHandler.js';
 import { catalogKey } from '../common/catalog.js';
 import { MAX_TRACKS } from '../common/fields.js';
 import { discogs } from '../common/discogs.js';
-import { blankToNull, insensitive, sameName, searchInOrder, type Row, type SearchedBy, type SearchInput } from './lookup.js';
+import { discogsCreditsOf, matchDiscogsPeople, type DiscogsCreditArtist } from './discogsCredits.js';
+import { blankToNull, insensitive, sameName, searchInOrder, type ArtistRow, type Row, type SearchedBy, type SearchInput } from './lookup.js';
 
 const SEARCH_LIMIT = '10';
 
@@ -17,23 +18,24 @@ export type DiscogsResult = {
   id: number; title: string; year?: string; country?: string; format?: string[]; label?: string[]; catno?: string;
 };
 export type DiscogsTrack = {
-  position?: string; type_?: string; title: string; duration?: string; sub_tracks?: DiscogsTrack[];
+  position?: string; type_?: string; title: string; duration?: string; sub_tracks?: DiscogsTrack[]; extraartists?: DiscogsCreditArtist[];
 };
 export type DiscogsRelease = {
   id: number;
   title: string;
   year?: number;
-  artists?: { name: string; anv?: string; join?: string }[];
+  artists?: { id?: number; name: string; anv?: string; join?: string }[];
   labels?: { name: string; catno?: string }[];
   formats?: { name: string; qty?: string; descriptions?: string[] }[];
   genres?: string[];
   styles?: string[];
   identifiers?: { type: string; value: string; description?: string }[];
   tracklist?: DiscogsTrack[];
+  extraartists?: DiscogsCreditArtist[];
 };
 
 // Discogs numbers people and labels that share a name: `Jazz Messengers (2)`.
-const plainName = (name: string) => name.replace(/\s\(\d+\)$/, '').trim();
+export const plainName = (name: string) => name.replace(/\s\(\d+\)$/, '').trim();
 // Discogs writes `none` for a release with no catalog number.
 const catalogNumberOf = (value: string | undefined) => (value?.trim().toLowerCase() === 'none' ? null : blankToNull(value));
 
@@ -116,18 +118,27 @@ const placeOf = (raw: string | undefined, manyDiscs: boolean) => {
 };
 
 // The track list: headings go, and an index (a suite) becomes its parts,
-// unless the index itself is what has the position.
-export const discogsTracks = (list: DiscogsTrack[] = [], formats: DiscogsRelease['formats'] = []) => {
+// unless the index itself is what has the position. Each track keeps what the
+// credits need (discogsCredits.ts): its positions as printed, and who is
+// credited on it, a suite's people on every part.
+export const flattenTracks = (list: DiscogsTrack[] = [], formats: DiscogsRelease['formats'] = []) => {
   const manyDiscs = formats.some((f) => !CONTAINER.test(f.name) && Number(f.qty) > 1);
-  const track = (t: DiscogsTrack, within = '') => ({ ...placeOf(t.position, manyDiscs), title: `${within}${t.title.trim()}`, lengthMs: lengthOf(t.duration) });
+  const entry = (from: DiscogsTrack[], t: DiscogsTrack, within = '') => ({
+    positions: from.flatMap((x) => blankToNull(x.position) ?? []),
+    extraartists: from.flatMap((x) => x.extraartists ?? []),
+    track: { ...placeOf(t.position, manyDiscs), title: `${within}${t.title.trim()}`, lengthMs: lengthOf(t.duration) },
+  });
   return list
     .flatMap((t) => {
       if (t.type_ === 'heading' || !t.title?.trim()) return [];
       const parts = (t.sub_tracks ?? []).filter((s) => s.title?.trim());
-      return parts.length && !t.position?.trim() ? parts.map((s) => track(s, `${t.title.trim()}: `)) : [track(t)];
+      return parts.length && !t.position?.trim()
+        ? parts.map((s) => entry([t, s], s, `${t.title.trim()}: `))
+        : [entry([t, ...parts], t)];
     })
     .slice(0, MAX_TRACKS);
 };
+export const discogsTracks = (list?: DiscogsTrack[], formats?: DiscogsRelease['formats']) => flattenTracks(list, formats).map((t) => t.track);
 
 // What Discogs lists as etched in the run-out, one line each. Only ever a
 // suggestion: a copy in hand can differ.
@@ -143,7 +154,8 @@ const creditLine = (artists: DiscogsRelease['artists'] = []) =>
     return `${plainName(a.anv || a.name)}${join === ',' ? ', ' : join ? ` ${join} ` : ''}`;
   }).join('').trim();
 
-export const toDiscogsFields = (release: DiscogsRelease, labels: Row[], artists: Row[]) => {
+export const toDiscogsFields = (release: DiscogsRelease, labels: Row[], artists: ArtistRow[]) => {
+  const { people, credits, leftOut } = discogsCreditsOf(release);
   const [firstLabel] = release.labels ?? [];
   const labelName = firstLabel && plainName(firstLabel.name);
   return {
@@ -160,14 +172,18 @@ export const toDiscogsFields = (release: DiscogsRelease, labels: Row[], artists:
     artists: (release.artists ?? []).map((a) => {
       const name = plainName(a.name);
       const creditedAs = plainName(a.anv || a.name);
-      return { name, creditedAs, match: artists.find((ours) => sameName(ours.name, name) || sameName(ours.name, creditedAs)) ?? null };
+      const id = a.id ? String(a.id) : undefined;
+      // By id first; a same-name artist of ours with another id is someone else.
+      const match = artists.find((ours) => id && ours.discogsId === id)
+        ?? artists.find((ours) => !(id && ours.discogsId) && (sameName(ours.name, name) || sameName(ours.name, creditedAs)));
+      return { name, creditedAs, ...(id ? { discogsId: id } : {}), match: match ? { id: match.id, name: match.name } : null };
     }),
     coverImageUrl: null,
     tracks: discogsTracks(release.tracklist, release.formats),
     matrixRunout: matrixRunoutOf(release),
-    // Who played on it isn't read from Discogs yet (#169).
-    people: [],
-    credits: [],
+    people: matchDiscogsPeople(people, artists),
+    credits,
+    creditsLeftOut: leftOut,
   };
 };
 
@@ -201,11 +217,17 @@ export const getDiscogsReleaseService = async (discogsReleaseId: string) => {
   const release = (await client().get(`releases/${discogsReleaseId}`)) as DiscogsRelease | null;
   if (!release) return null;
   const labelNames = (release.labels ?? []).slice(0, 1).map((l) => plainName(l.name));
-  const artistNames = (release.artists ?? []).flatMap((a) => [plainName(a.name), plainName(a.anv || a.name)]);
-  const select = { id: true, name: true };
+  const { people } = discogsCreditsOf(release);
+  const discogsIds = [...(release.artists ?? []).flatMap((a) => (a.id ? String(a.id) : [])), ...people.map((p) => p.discogsId)];
+  const artistNames = [...(release.artists ?? []).flatMap((a) => [plainName(a.name), plainName(a.anv || a.name)]), ...people.map((p) => p.name)];
   const [labels, artists] = await Promise.all([
-    labelNames.length ? prisma.label.findMany({ where: { OR: insensitive(labelNames) }, select }) : [],
-    artistNames.length ? prisma.artist.findMany({ where: { OR: insensitive(artistNames) }, select }) : [],
+    labelNames.length ? prisma.label.findMany({ where: { OR: insensitive(labelNames) }, select: { id: true, name: true } }) : [],
+    artistNames.length
+      ? prisma.artist.findMany({
+        where: { OR: [...insensitive(artistNames), { discogsId: { in: discogsIds } }] },
+        select: { id: true, name: true, discogsId: true, kind: true },
+      })
+      : [],
   ]);
   return toDiscogsFields(release, labels, artists);
 };

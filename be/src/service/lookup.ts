@@ -59,7 +59,7 @@ export type MbRelease = {
 export type MbArtist = { id: string; name: string; relations?: MbRelation[] };
 
 export type Row = { id: string; name: string };
-type ArtistRow = Row & { musicbrainzId?: string | null; kind?: string };
+export type ArtistRow = Row & { musicbrainzId?: string | null; discogsId?: string | null; kind?: string };
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const blankToNull = (value: string | null | undefined) => value?.trim() || null;
@@ -131,7 +131,7 @@ export const tracksOf = (release: MbRelease) =>
 // Who did what (#168), from the release's own relationships (album-wide),
 // each recording's (that track) and each recording's work (the song's
 // writers, on that track). Types with no role of ours are left out.
-type Role = 'performer' | 'producer' | 'engineer' | 'composer' | 'lyricist' | 'arranger' | 'conductor';
+export type Role = 'performer' | 'producer' | 'engineer' | 'composer' | 'lyricist' | 'arranger' | 'conductor';
 const roleOf = (r: MbRelation): { role: Role; detail: string | null } | null => {
   const attrs = (r.attributes ?? []).join(', ') || null;
   switch (r.type) {
@@ -151,11 +151,33 @@ const kindOf = (type: string | null | undefined): 'person' | 'group' | 'unknown'
 export type ReleaseCredit = { musicbrainzId: string; role: Role; detail: string | null; creditedAs: string | null; track: number | null };
 export type ReleasePerson = { musicbrainzId: string; name: string; kind: 'person' | 'group' | 'unknown' };
 
+// A producer, engineer, arranger or conductor on every track is one album-wide
+// credit, and an album-wide credit drops the same one on each track; performers
+// stay per track, which is how the album page tells who sits a track out.
+export const settleCredits = <C extends { role: Role; detail: string | null; track: number | null }>(
+  raw: C[], personOf: (credit: C) => string, trackCount: number,
+): C[] => {
+  const key = (c: C) => [personOf(c), c.role, c.detail ?? ''].join('\u0000');
+  const albumWide = new Set(raw.filter((c) => c.track === null).map(key));
+  const onTracks = new Map<string, Set<number>>();
+  for (const c of raw) if (c.track !== null) onTracks.set(key(c), (onTracks.get(key(c)) ?? new Set()).add(c.track));
+  const collapse = new Set<Role>(['producer', 'engineer', 'arranger', 'conductor']);
+  const credits: C[] = [];
+  const seen = new Set<string>();
+  for (const c of raw) {
+    const k = key(c);
+    const everyTrack = trackCount > 0 && onTracks.get(k)?.size === trackCount;
+    const credit = c.track !== null && (albumWide.has(k) || (collapse.has(c.role) && everyTrack)) ? { ...c, track: null } : c;
+    const at = `${k}\u0000${credit.track}`;
+    if (seen.has(at)) continue;
+    seen.add(at);
+    credits.push(credit);
+  }
+  return credits;
+};
+
 // Track indexes count tracksOf's list, so a credit on a track past MAX_TRACKS
-// goes with it. A producer, engineer, arranger or conductor on every track is
-// one album-wide credit, and an album-wide credit drops the same one on each
-// track; performers stay per track, which is how the album page tells who
-// sits a track out.
+// goes with it.
 export const creditsOf = (release: MbRelease): { people: ReleasePerson[]; credits: ReleaseCredit[] } => {
   const people = new Map<string, ReleasePerson>();
   const raw: ReleaseCredit[] = [];
@@ -177,33 +199,18 @@ export const creditsOf = (release: MbRelease): { people: ReleasePerson[]; credit
     }
   });
 
-  const key = (c: ReleaseCredit) => [c.musicbrainzId, c.role, c.detail ?? ''].join('\u0000');
-  const albumWide = new Set(raw.filter((c) => c.track === null).map(key));
-  const onTracks = new Map<string, Set<number>>();
-  for (const c of raw) if (c.track !== null) onTracks.set(key(c), (onTracks.get(key(c)) ?? new Set()).add(c.track));
-  const collapse = new Set(['producer', 'engineer', 'arranger', 'conductor']);
-  const credits: ReleaseCredit[] = [];
-  const seen = new Set<string>();
-  for (const c of raw) {
-    const k = key(c);
-    const everyTrack = tracks.length > 0 && onTracks.get(k)?.size === tracks.length;
-    const credit = c.track !== null && (albumWide.has(k) || (collapse.has(c.role) && everyTrack)) ? { ...c, track: null } : c;
-    const at = `${k}\u0000${credit.track}`;
-    if (seen.has(at)) continue;
-    seen.add(at);
-    credits.push(credit);
-  }
-  return { people: [...people.values()], credits };
+  return { people: [...people.values()], credits: settleCredits(raw, (c) => c.musicbrainzId, tracks.length) };
 };
 
-// Ours for a MusicBrainz artist (#168): the one with its id, else one with
-// the same name and no id yet, offered on the confirm screen, never assumed.
-// A same-name artist that is another MusicBrainz artist is not a match.
-const matchPerson = (person: { musicbrainzId: string; names: string[] }, artists: ArtistRow[]) => {
+// Ours for a source's artist (#168, Discogs since #169): the one with its id,
+// else one with the same name and no id there yet, offered on the confirm
+// screen, never assumed. A same-name artist with another id is not a match.
+export const matchArtist = <S extends 'musicbrainz' | 'discogs'>(source: S, id: string, name: string, artists: ArtistRow[]) => {
+  const idOf = (a: ArtistRow) => (source === 'discogs' ? a.discogsId : a.musicbrainzId);
   // `kind` is ours, so adopting a name match never overwrites one someone set.
-  const byId = artists.find((a) => a.musicbrainzId === person.musicbrainzId);
-  if (byId) return { id: byId.id, name: byId.name, kind: byId.kind ?? 'unknown', by: 'musicbrainz' as const };
-  const byName = artists.find((a) => !a.musicbrainzId && person.names.some((n) => sameName(a.name, n)));
+  const byId = artists.find((a) => idOf(a) === id);
+  if (byId) return { id: byId.id, name: byId.name, kind: byId.kind ?? 'unknown', by: source };
+  const byName = artists.find((a) => !idOf(a) && sameName(a.name, name));
   return byName ? { id: byName.id, name: byName.name, kind: byName.kind ?? 'unknown', by: 'name' as const } : null;
 };
 
@@ -233,7 +240,7 @@ export const toReleaseFields = (release: MbRelease, labels: Row[], artists: Arti
     })),
     coverImageUrl: release['cover-art-archive']?.front ? `${COVER}/${release.id}/front-500` : null,
     tracks: tracksOf(release),
-    people: people.map((p) => ({ ...p, match: matchPerson({ musicbrainzId: p.musicbrainzId, names: [p.name] }, artists) })),
+    people: people.map((p) => ({ ...p, match: matchArtist('musicbrainz', p.musicbrainzId, p.name, artists) })),
     credits,
     // The personnel wasn't read (#168): the full read failed and the release
     // was read again without it. The confirm screen says so.
@@ -338,7 +345,7 @@ export const toGroupMembers = (artist: MbArtist, artists: ArtistRow[]) => {
         beginYear,
         endYear: beginYear !== null && endYear !== null && endYear < beginYear ? null : endYear,
         detail: (r.attributes ?? []).filter((a) => a !== 'eponymous').join(', ') || null,
-        match: matchPerson({ musicbrainzId: id, names: [name] }, artists),
+        match: matchArtist('musicbrainz', id, name, artists),
       };
     })
     .sort((a, b) => (a.beginYear ?? 10_000) - (b.beginYear ?? 10_000))

@@ -226,7 +226,7 @@ describe('applyLookup — personnel', () => {
 
   it('gives a new album artist its MusicBrainz id', async () => {
     backend();
-    await expect(applyLookup(form({ albumId: 'a-1', musicbrainzReleaseId: MB, apply: 'artists', in_artistName: 'Art Blakey', in_artistId: '', in_artistMbid: 'mb-ab' })))
+    await expect(applyLookup(form({ albumId: 'a-1', musicbrainzReleaseId: MB, apply: 'artists', in_artistName: 'Art Blakey', in_artistId: '', in_artistSourceId: 'mb-ab' })))
       .rejects.toThrow('REDIRECT');
     expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Art Blakey', musicbrainzId: 'mb-ab' });
   });
@@ -239,6 +239,69 @@ describe('applyLookup from Discogs (#169)', () => {
     await expect(applyLookup(form({ ...fields, discogsReleaseId: '1234567', apply: ['genre'] })))
       .rejects.toThrow(/^REDIRECT \/album\/a-1\?looked-up=discogs$/);
     expect(apiPatch).toHaveBeenCalledWith('/album/a-1', { discogsReleaseId: '1234567', genre: 'Jazz' });
+  });
+
+  describe('its personnel', () => {
+    const release = {
+      source: 'discogs', discogsReleaseId: '1234567', title: 'Moanin', artists: [], creditsLeftOut: 0,
+      tracks: [{ disc: 1, side: 'A', position: 'A1', title: 'Moanin', lengthMs: null }],
+      people: [
+        { discogsId: '11', name: 'Lee Morgan', kind: 'unknown', match: { id: 'ar-m', name: 'Lee Morgan', kind: 'person', by: 'discogs' } },
+        { discogsId: '12', name: 'Benny Golson', kind: 'unknown', match: { id: 'ar-g', name: 'Benny Golson', kind: 'unknown', by: 'name' } },
+        { discogsId: '13', name: 'Jymie Merritt', kind: 'unknown', match: null },
+      ],
+      credits: [
+        { discogsId: '11', role: 'performer', detail: 'trumpet', creditedAs: null, track: null },
+        { discogsId: '12', role: 'composer', detail: 'writer', creditedAs: 'B. Golson', track: 0 },
+        { discogsId: '13', role: 'performer', detail: 'bass', creditedAs: null, track: null },
+      ],
+    };
+    const backend = (over: object = {}, artists: unknown[] = []) => {
+      apiGet.mockImplementation(async (path: string) => {
+        if (path === '/lookup/discogs/release/1234567') return { ...release, ...over };
+        if (path === '/album/a-1') return { id: 'a-1', tracks: release.tracks, credits: [] };
+        return path === '/artist' ? artists : null;
+      });
+      apiPatch.mockResolvedValue({});
+      apiPost.mockImplementation(async (_path: string, body: { name: string }) => ({ id: `new-${body.name}` }));
+    };
+    const base = { albumId: 'a-1', discogsReleaseId: '1234567', apply: 'credits' };
+
+    it('goes in with Discogs ids, credited to Discogs', async () => {
+      backend();
+      await expect(applyLookup(form({ ...base, samePerson: '12' }))).rejects.toThrow(/looked-up=discogs/);
+      expect(apiPatch).toHaveBeenCalledWith('/artist/ar-g', { discogsId: '12' });
+      expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Jymie Merritt', discogsId: '13' });
+      expect(apiPatch).toHaveBeenCalledWith('/album/a-1', {
+        discogsReleaseId: '1234567',
+        credits: [
+          { artistId: 'ar-m', role: 'performer', detail: 'trumpet', creditedAs: null, source: 'discogs', track: null },
+          { artistId: 'ar-g', role: 'composer', detail: 'writer', creditedAs: 'B. Golson', source: 'discogs', track: 0 },
+          { artistId: 'new-Jymie Merritt', role: 'performer', detail: 'bass', creditedAs: null, source: 'discogs', track: null },
+        ],
+      });
+    });
+
+    it('uses the artist that already has the Discogs id when adding one 409s', async () => {
+      backend({}, [{ id: 'ar-j', name: 'J. Merritt', discogsId: '13' }]);
+      apiPost.mockRejectedValue(new ApiError(409, 'taken'));
+      await expect(applyLookup(form({ ...base, samePerson: '12' }))).rejects.toThrow(/looked-up=discogs/);
+      expect(apiPatch.mock.calls.find(([path]) => path === '/album/a-1')![1].credits[2].artistId).toBe('ar-j');
+    });
+
+    it('never clears the album’s when a second read brings none', async () => {
+      backend({ people: [], credits: [] });
+      await expect(applyLookup(form(base))).rejects.toThrow('REDIRECT /album/a-1/lookup/1234567?error=credits-skipped');
+      expect(apiPatch).not.toHaveBeenCalled();
+    });
+  });
+
+  it('gives a new album artist its Discogs id', async () => {
+    apiPatch.mockResolvedValue({});
+    apiPost.mockResolvedValue({ id: 'n' });
+    await expect(applyLookup(form({ albumId: 'a-1', discogsReleaseId: '1234567', apply: 'artists', in_artistName: 'Art Blakey', in_artistId: '', in_artistSourceId: '29977' })))
+      .rejects.toThrow('REDIRECT');
+    expect(apiPost).toHaveBeenCalledWith('/artist', { name: 'Art Blakey', discogsId: '29977' });
   });
 
   it('goes back to the Discogs release on a refusal', async () => {

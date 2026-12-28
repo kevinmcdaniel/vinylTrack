@@ -128,12 +128,13 @@ export const parseMusicbrainzId = (value: unknown, field = 'musicbrainzReleaseId
   return id;
 };
 
-// album.discogsReleaseId (#169): Discogs' release number, kept as text.
-export const parseDiscogsId = (value: unknown, field = 'discogsReleaseId'): string | null | undefined => {
+// album.discogsReleaseId and artist.discogsId (#169): Discogs' numbers, kept
+// as text.
+export const parseDiscogsId = (value: unknown, field = 'discogsReleaseId', what: 'release' | 'artist' = 'release'): string | null | undefined => {
   if (isUnset(value)) return value;
   const id = typeof value === 'string' ? value.trim() : null;
   if (id === '') return null;
-  if (id === null || !/^[1-9]\d{0,9}$/.test(id)) throw new ValidationError(`${field} must be a Discogs release number, as text.`);
+  if (id === null || !/^[1-9]\d{0,9}$/.test(id)) throw new ValidationError(`${field} must be a Discogs ${what} number, as text.`);
   return id;
 };
 

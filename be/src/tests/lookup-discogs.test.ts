@@ -109,3 +109,23 @@ describe('GET /api/lookup/discogs/release/:id', () => {
     expect(get).not.toHaveBeenCalled();
   });
 });
+
+describe('GET /api/lookup/discogs/release/:id, its credits', () => {
+  it('matches people by Discogs id, then offers a name', async () => {
+    const known = await prisma.artist.create({ data: { name: `${T}L. Morgan`, discogsId: '999000222' } });
+    const named = await prisma.artist.create({ data: { name: `${T}Benny Golson`, kind: 'person' } });
+    get.mockResolvedValue({
+      ...RELEASE,
+      extraartists: [
+        { id: 999000222, name: 'Lee Morgan', role: 'Trumpet', tracks: '' },
+        { id: 999000333, name: `${T}benny golson`, role: 'Written-By', tracks: 'A1 to A2' },
+      ],
+    });
+    const { people, credits } = (await call('discogs/release/1234567')).body.data;
+    expect(people.map((p: { match: unknown }) => p.match)).toEqual([
+      { id: known.id, name: known.name, kind: 'unknown', by: 'discogs' },
+      { id: named.id, name: named.name, kind: 'person', by: 'name' },
+    ]);
+    expect(credits.map((c: { track: number | null }) => c.track)).toEqual([null, 0, 1]);
+  });
+});

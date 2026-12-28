@@ -21,6 +21,8 @@ export type Artist = {
   notes: string | null;
   /** #168: the MusicBrainz artist this is, and person | group | unknown. */
   musicbrainzId?: string | null;
+  /** #169: the same on Discogs. */
+  discogsId?: string | null;
   kind?: 'person' | 'group' | 'unknown';
 };
 
@@ -248,7 +250,7 @@ export type LookupRelease = ReleaseRef & {
   barcode: string | null;
   catalogNumber: string | null;
   label: { name: string; match: { id: string; name: string } | null } | null;
-  artists: { name: string; creditedAs: string; musicbrainzId?: string; match: { id: string; name: string } | null }[];
+  artists: { name: string; creditedAs: string; musicbrainzId?: string; discogsId?: string; match: { id: string; name: string } | null }[];
   coverImageUrl: string | null;
   /** What Discogs lists as etched in the run-out (#169), one per line: a copy's, so only suggested. */
   matrixRunout?: string | null;
@@ -260,22 +262,28 @@ export type LookupRelease = ReleaseRef & {
    */
   people: LookupPerson[];
   /** Who did what; `track` is an index into `tracks`, null = whole album. */
-  credits: { musicbrainzId: string; role: CreditRole; detail: string | null; creditedAs: string | null; track: number | null }[];
+  credits: (PersonRef & { role: CreditRole; detail: string | null; creditedAs: string | null; track: number | null })[];
   /** The full read failed and the release came without personnel (#168). */
   personnelSkipped?: boolean;
+  /** Discogs' credits that named a track its own list lacks (#169): those tracks were left out. */
+  creditsLeftOut?: number;
 };
 
-export type LookupPerson = {
-  musicbrainzId: string;
+/** Who a source says someone is: its own id for them, as lib/lookup.ts `personId` reads it. */
+export type PersonRef =
+  | { musicbrainzId: string; discogsId?: undefined }
+  | { discogsId: string; musicbrainzId?: undefined };
+
+export type LookupPerson = PersonRef & {
   name: string;
   kind: 'person' | 'group' | 'unknown';
   /** `kind` is our artist's own, so adopting a match never overwrites it. */
-  match: { id: string; name: string; kind: 'person' | 'group' | 'unknown'; by: 'musicbrainz' | 'name' } | null;
+  match: { id: string; name: string; kind: 'person' | 'group' | 'unknown'; by: LookupSource | 'name' } | null;
 };
 
 /** GET /api/lookup/musicbrainz/artist/:id (#170): a group's members, one per stint, dated ones first. */
 export type LookupGroup = {
   musicbrainzId: string;
   name: string;
-  members: (LookupPerson & { beginYear: number | null; endYear: number | null; detail: string | null })[];
+  members: (LookupPerson & { musicbrainzId: string; beginYear: number | null; endYear: number | null; detail: string | null })[];
 };

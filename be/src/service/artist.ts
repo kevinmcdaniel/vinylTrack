@@ -79,7 +79,7 @@ const appearancesOf = async (artistId: string, accessibleCollectionIds?: string[
 };
 
 type ArtistData = {
-  sortName?: string; notes?: string; musicbrainzId?: string | null; kind?: 'person' | 'group' | 'unknown'; members?: MemberInput[];
+  sortName?: string; notes?: string; musicbrainzId?: string | null; discogsId?: string | null; kind?: 'person' | 'group' | 'unknown'; members?: MemberInput[];
 };
 
 // Replaces a group's members (#170), inside the artist's own write. A row
