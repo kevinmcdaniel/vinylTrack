@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ValidationError, ConflictError, NotFoundError } from '../common/errorHandler.js';
 import { routeParam } from '../common/utils.js';
 import { accessibleCollectionIds } from '../common/policy.js';
-import { parseMembers, parseMusicbrainzId } from '../common/fields.js';
+import { parseDiscogsId, parseMembers, parseMusicbrainzId } from '../common/fields.js';
 import {
   listArtistsService,
   getArtistService,
@@ -14,7 +14,8 @@ import {
 const isPrismaError = (error: unknown, code: string): boolean =>
   typeof error === 'object' && error !== null && 'code' in error && (error as { code?: string }).code === code;
 
-// #168: the MusicBrainz artist this row is, and what kind of artist; #170: who is in it.
+// #168: the MusicBrainz artist this row is (#169: the Discogs one), and what
+// kind of artist; #170: who is in it.
 const ARTIST_KINDS = ['person', 'group', 'unknown'] as const;
 const parseKind = (value: unknown) => {
   if (value === undefined) return undefined;
@@ -23,12 +24,13 @@ const parseKind = (value: unknown) => {
 };
 const identity = (body: Record<string, unknown>) => ({
   musicbrainzId: parseMusicbrainzId(body.musicbrainzId, 'musicbrainzId'),
+  discogsId: parseDiscogsId(body.discogsId, 'discogsId', 'artist'),
   kind: parseKind(body.kind),
   members: parseMembers(body.members),
 });
-// One MusicBrainz artist is one of ours: the unique index refuses a second.
+// One MusicBrainz or Discogs artist is one of ours: the unique indexes refuse a second.
 const duplicateId = (error: unknown) =>
-  isPrismaError(error, 'P2002') ? new ConflictError('Another artist already has that musicbrainzId.') : error;
+  isPrismaError(error, 'P2002') ? new ConflictError('Another artist already has that musicbrainzId or discogsId.') : error;
 
 export const listArtists = async (_req: Request, res: Response, next: NextFunction) => {
   try {

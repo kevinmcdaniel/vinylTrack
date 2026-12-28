@@ -54,6 +54,8 @@ model artist {
   // The MusicBrainz artist this row is (#168), so an import matches by id
   // before name. Unique: two rows for one MusicBrainz artist is a duplicate.
   musicbrainzId String?   @unique
+  // The same for Discogs (#169): its artist number, as text.
+  discogsId String?       @unique
   // person | group | unknown (#168); groups get members in #170.
   kind     String         @default("unknown")
   albums   album_artist[]

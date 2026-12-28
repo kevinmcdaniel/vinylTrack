@@ -49,13 +49,18 @@ describe('toDiscogsFields', () => {
 
   it('drops the number Discogs adds to a shared name, and matches either name', () => {
     expect(fields.artists).toEqual([
-      { name: 'Art Blakey', creditedAs: 'Art Blakey', match: null },
-      { name: 'The Jazz Messengers', creditedAs: 'Jazz Messengers', match: { id: 'a2', name: 'Jazz Messengers' } },
+      { name: 'Art Blakey', creditedAs: 'Art Blakey', discogsId: '1', match: null },
+      { name: 'The Jazz Messengers', creditedAs: 'Jazz Messengers', discogsId: '2', match: { id: 'a2', name: 'Jazz Messengers' } },
     ]);
   });
 
-  it('brings no credits yet and no image', () => {
-    expect(fields).toMatchObject({ people: [], credits: [] });
+  it('matches an album artist by Discogs id before name, and never one with another id', () => {
+    const match = (...ours: object[]) => toDiscogsFields(release, [], ours as never).artists[0]!.match;
+    expect(match({ id: 'n', name: 'Art Blakey' }, { id: 'i', name: 'A. Blakey', discogsId: '1' })).toEqual({ id: 'i', name: 'A. Blakey' });
+    expect(match({ id: 'n', name: 'Art Blakey', discogsId: '77' })).toBeNull();
+  });
+
+  it('brings no image', () => {
     expect(JSON.stringify(fields)).not.toContain('i.discogs.com');
   });
 
