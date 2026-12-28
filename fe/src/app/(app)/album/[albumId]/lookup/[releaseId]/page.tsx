@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { apiGet, ApiError } from '@/lib/api';
-import { lookupRows, releaseField, releaseIdOf, releasePath, SOURCE_NAMES, sourceOfRelease, type LookupRow } from '@/lib/lookup';
+import { artistIdField, lookupRows, personId, releaseField, releaseIdOf, releasePath, SOURCE_NAMES, sourceOfRelease, type LookupRow } from '@/lib/lookup';
 import { lookupProblem } from '@/lib/lookupSearch';
 import { formatLength, formatTracks } from '@/lib/tracks';
-import type { AlbumDetail, LookupRelease } from '@/lib/types';
+import type { AlbumDetail, LookupRelease, LookupSource } from '@/lib/types';
 import { DiscogsCredit, DiscogsNotice } from '@/ui/DiscogsCredit';
 import FormError from '@/ui/FormError';
 import { applyLookup } from '../actions';
@@ -13,14 +13,14 @@ export const dynamic = 'force-dynamic';
 
 const primaryButton = 'rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-text';
 
-const MESSAGES = {
+const messages = (source: LookupSource) => ({
   'nothing': 'Tick at least one field to use.',
   'invalid': 'One of those values wasn’t accepted. Untick it and try again, or edit the album by hand.',
   'forbidden': 'You can’t change this album.',
   'not-found': 'That album no longer exists.',
   'credits-tracks': 'Some of the personnel are on tracks your album doesn’t have: tick Tracks too, or untick Personnel.',
-  'credits-skipped': 'MusicBrainz didn’t send the personnel this time, so nothing was saved. Try again, or untick Personnel.',
-};
+  'credits-skipped': `${SOURCE_NAMES[source]} didn’t send the personnel this time, so nothing was saved. Try again, or untick Personnel.`,
+});
 
 type Props = {
   params: Promise<{ albumId: string; releaseId: string }>;
@@ -40,8 +40,8 @@ function Value({ row, side }: { row: LookupRow; side: 'current' | 'incoming' }) 
 }
 
 /**
- * A MusicBrainz person whose name matches one of ours that has no MusicBrainz
- * id yet (#168) is offered, ticked, never assumed: unticked, they come in as
+ * A credited person whose name matches one of ours that has no id at that
+ * source yet (#168) is offered, ticked, never assumed: unticked, they come in as
  * a new artist. A match by id needs no box.
  */
 function PersonMatches({ release }: { release: LookupRelease }) {
@@ -50,9 +50,9 @@ function PersonMatches({ release }: { release: LookupRelease }) {
   return (
     <ul className="flex flex-col gap-1 text-sm">
       {byName.map((p) => (
-        <li key={p.musicbrainzId}>
+        <li key={personId(p)}>
           <label className="flex items-center gap-2">
-            <input type="checkbox" name="samePerson" value={p.musicbrainzId} defaultChecked />
+            <input type="checkbox" name="samePerson" value={personId(p)} defaultChecked />
             <span>{p.name} is our {p.match!.name}</span>
           </label>
         </li>
@@ -102,7 +102,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
         <h1 className="mt-2 font-display text-lg font-semibold">Use this release?</h1>
         <p className="text-sm text-text-muted">{release.title} · {release.artistCredit}</p>
       </div>
-      <FormError code={typeof error === 'string' ? error : undefined} messages={MESSAGES} />
+      <FormError code={typeof error === 'string' ? error : undefined} messages={messages(source)} />
 
       {rows.length === 0 ? (
         <p className="text-sm text-text-muted">The album already has everything {SOURCE_NAMES[source]} has for this release.</p>
@@ -121,7 +121,7 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
             <span key={i} hidden>
               <input type="hidden" name="in_artistName" value={a.name} />
               <input type="hidden" name="in_artistId" value={a.match?.id ?? ''} />
-              <input type="hidden" name="in_artistMbid" value={a.musicbrainzId ?? ''} />
+              <input type="hidden" name="in_artistSourceId" value={a[artistIdField(source)] ?? ''} />
             </span>
           ))}
 
@@ -150,6 +150,11 @@ export default async function ConfirmLookupPage({ params, searchParams }: Props)
           </ul>
           {release.personnelSkipped && (
             <p className="text-xs text-text-muted">MusicBrainz didn’t send the personnel this time. Look it up again later to bring them in.</p>
+          )}
+          {!!release.creditsLeftOut && (
+            <p className="text-xs text-text-muted">
+              {release.creditsLeftOut === 1 ? '1 credit names' : `${release.creditsLeftOut} credits name`} tracks Discogs doesn’t list here, so those tracks were left out.
+            </p>
           )}
           <p className="text-xs text-text-muted">Ticked artists replace the album’s artists.</p>
           <button type="submit" className={`${primaryButton} self-start`}>Use ticked fields</button>

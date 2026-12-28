@@ -155,13 +155,13 @@ describe('/album/[id]/lookup/[releaseId] from Discogs (#169)', () => {
     ...rest, source: 'discogs', discogsReleaseId: '1234567', genre: 'Jazz / Hard Bop', coverImageUrl: null,
     artists: [{ name: 'Art Blakey', creditedAs: 'Art Blakey', match: null }], matrixRunout: 'BLP-4003-A',
   };
-  const page = async () => {
+  const page = async (over: object = {}) => {
     auth.mockResolvedValue({ user: { id: 'u-1' } });
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const path = new URL(String(input)).pathname;
       if (path.endsWith('/auth/me')) return reply(200, me);
       if (path.endsWith('/album/a-1')) return reply(200, album);
-      if (path.endsWith('/lookup/discogs/release/1234567')) return reply(200, theirs);
+      if (path.endsWith('/lookup/discogs/release/1234567')) return reply(200, { ...theirs, ...over });
       return reply(404);
     });
     return renderToStaticMarkup(await ConfirmLookupPage({
@@ -179,5 +179,20 @@ describe('/album/[id]/lookup/[releaseId] from Discogs (#169)', () => {
     expect(out).toContain('Jazz / Hard Bop');
     expect(out).toContain('Data provided by Discogs.');
     expect(out).toContain('href="/album/a-1/lookup?source=discogs"');
+  });
+
+  const credited = {
+    people: [{ discogsId: '12', name: 'Benny Golson', kind: 'unknown', match: { id: 'ar-g', name: 'benny golson', kind: 'unknown', by: 'name' } }],
+    credits: [{ discogsId: '12', role: 'performer', detail: 'tenor saxophone', creditedAs: null, track: null }],
+  };
+  it('offers its personnel, asking about a name-only match', async () => {
+    const out = await page({ ...credited, creditsLeftOut: 0 });
+    expect(out).toContain('1 credit · 1 person');
+    expect(out).toMatch(/<input type="checkbox" name="samePerson" checked="" value="12"\/>/);
+    expect(out).not.toContain('left out');
+  });
+
+  it('says when some credits named tracks the release doesn’t list', async () => {
+    expect(await page({ ...credited, creditsLeftOut: 2 })).toContain('2 credits name tracks Discogs doesn’t list here, so those tracks were left out.');
   });
 });

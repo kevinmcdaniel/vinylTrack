@@ -61,7 +61,7 @@ Who played on an album shows under **Personnel** on its page. The band is listed
 
 To change them, use the **Credits** box on the album's **Edit** page: one line per person and job, like `Lee Morgan | performer | trumpet | A1, A2`. Leave the tracks off for the whole album. The jobs are performer, producer, engineer, composer, lyricist, arranger, conductor and other. A name has to be someone already in vinylTrack, so a typo is caught rather than saved; to add someone new, put `+` in front: `+Curtis Fuller | performer | trombone | B2`.
 
-Looking the album up on MusicBrainz (**Look it up online** on its Edit page) fills Personnel in for you: the confirm screen has a **Personnel** row saying how many people it brings and who's new. When someone has the same name as a person you already have, it asks whether they're the same (ticked); untick it if they're not, and they're added as someone new.
+Looking the album up on MusicBrainz or Discogs (**Look it up online** on its Edit page) fills Personnel in for you: the confirm screen has a **Personnel** row saying how many people it brings and who's new. When someone has the same name as a person you already have, it asks whether they're the same (ticked); untick it if they're not, and they're added as someone new.
 
 ### Bands and their members
 
@@ -75,7 +75,7 @@ If the band came from MusicBrainz, its page has **Look up members on MusicBrainz
 
 Instead of typing everything in, open the album's **Edit** page and tap **Look it up online**. It searches MusicBrainz with what the album already has: the label and catalog number first, then the barcode, then the artist and title. Change the search and tap **Search** to try again.
 
-If there's a **Search Discogs** button, you can look there too. Discogs often knows the exact pressing, the label and the style when MusicBrainz doesn't. It doesn't bring cover pictures or who played on the record. Everything below works the same for both.
+If there's a **Search Discogs** button, you can look there too. Discogs often knows the exact pressing, the label and the style when MusicBrainz doesn't. It doesn't bring cover pictures. Everything below works the same for both.
 
 Pick the pressing you have from the list. The next screen shows each thing it has next to what the album has now. Anything the album is missing starts ticked; anything you already typed doesn't, so it's only replaced if you tick it. A label or artist we don't have yet says *will add*, and is only added when you tick it. Ticked artists replace the album's artists. The track list is one row: it starts ticked when the album has no tracks, and unticked when it has some, since it replaces them all. Tap **Use ticked fields** and nothing else changes.
 

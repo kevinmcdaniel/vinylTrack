@@ -1,5 +1,5 @@
 import { formatTracks } from './tracks';
-import type { Album, Credit, LookupCandidate, LookupRelease, LookupSearchedBy, LookupSource, Track } from './types';
+import type { Album, Credit, LookupCandidate, LookupRelease, LookupSearchedBy, LookupSource, PersonRef, Track } from './types';
 
 /**
  * The lookup's pure halves (#16; Discogs since #169): what the search starts from, and
@@ -15,6 +15,9 @@ export const sourceOfRelease = (id: string): LookupSource => (isDiscogsId(id) ? 
 export const releasePath = (id: string) => `/lookup/${sourceOfRelease(id)}/release/${encodeURIComponent(id)}`;
 export const releaseIdOf = (from: LookupCandidate | LookupRelease): string => from.discogsReleaseId ?? from.musicbrainzReleaseId;
 export const discogsReleaseUrl = (id: string) => `https://www.discogs.com/release/${encodeURIComponent(id)}`;
+/** A credited person's id at their source, and the field of ours that keeps it. */
+export const personId = (person: PersonRef): string => person.discogsId ?? person.musicbrainzId;
+export const artistIdField = (source: LookupSource) => (source === 'discogs' ? 'discogsId' : 'musicbrainzId');
 /** The album or form field a source's release id goes in. */
 export const releaseField = (source: LookupSource) => (source === 'discogs' ? 'discogsReleaseId' : 'musicbrainzReleaseId');
 
@@ -132,10 +135,10 @@ function sameCredits(mine: Credit[], ourTracks: Track[], release: LookupRelease)
   const at = new Map(ourTracks.map((t) => [t.id, where(t)]));
   const sig = (name: string, role: string, detail: string | null, where: string) => [name.trim().toLowerCase(), role, detail ?? '', where].join('|');
   const ours = new Set(mine.map((c) => sig(c.artist.name, c.role, c.detail, c.trackId ? at.get(c.trackId) ?? '?' : '')));
-  const name = new Map(release.people.map((p) => [p.musicbrainzId, p.match?.name ?? p.name]));
+  const name = new Map(release.people.map((p) => [personId(p), p.match?.name ?? p.name]));
   return release.credits.every((c) => {
     const t = c.track === null ? undefined : release.tracks[c.track];
-    return ours.has(sig(name.get(c.musicbrainzId) ?? '', c.role, c.detail, t ? where(t) : ''));
+    return ours.has(sig(name.get(personId(c)) ?? '', c.role, c.detail, t ? where(t) : ''));
   });
 }
 
