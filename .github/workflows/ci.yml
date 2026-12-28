@@ -262,12 +262,13 @@ jobs:
 
   host:
     name: Host scripts (bats)
-    # macOS, because the home server runs these under macOS's /bin/bash 3.2.
-    # Intel: GitHub often has no arm64 Mac free, and cancels the job (#183).
-    runs-on: macos-15-intel
+    # Under bash 3.2, as on the home server, but on Linux: a release waits for
+    # this job, and GitHub often has no Mac free (#194). host-macos.yml runs
+    # the same tests on a Mac.
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: npx --yes bats@1.11.1 host/tests
+      - run: ./.github/scripts/host-tests-linux.sh
 
   host-lint:
     name: Host scripts (shellcheck)

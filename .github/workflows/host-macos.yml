@@ -1,0 +1,29 @@
+name: Host scripts on macOS
+
+# The host scripts' tests with macOS's own bash and commands, as on the home
+# server. Kept out of ci.yml because a release waits for that, and GitHub often
+# has no Mac free: it then cancels the job after 15 minutes with no steps run
+# (#183, #194). If that happens on a PR that changes the host scripts, rerun it.
+# Only when they change; the tests that read compose and workflow files as text
+# say the same on Linux.
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['host/**', '.github/workflows/host-macos.yml']
+  push:
+    branches: [main]
+    paths: ['host/**', '.github/workflows/host-macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    name: Host scripts (macOS)
+    # Intel: arm64 Macs are the shortest (#183).
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: npx --yes bats@1.11.1 host/tests
